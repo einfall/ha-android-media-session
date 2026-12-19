@@ -2,6 +2,15 @@
 
 Die Integration zeigt die laufende App, den Medientitel und den aktiven HDMI-Eingang in Home Assistant an. Über die Fernbedienung steuerst du Wiedergabe, Navigation und Ton.
 
+[Direkt zur Einrichtung](#einrichtung)
+
+<p align="center">
+  <a href="https://github.com/einfall/ha-android-media-session/blob/main/docs/android-tv-device.png">
+    <img src="https://raw.githubusercontent.com/einfall/ha-android-media-session/main/docs/android-tv-device.png" width="900" alt="Geräteseite in Home Assistant mit TV-Steuerung, HDMI-Sensoren und Aktivitätsverlauf">
+  </a><br>
+  <em>Die PlayStation 5 ist an HDMI 1 aktiv. Der Ton läuft über die Sonos Arc an HDMI 2.</em>
+</p>
+
 <p align="center">
   <a href="https://github.com/einfall/ha-android-media-session/blob/main/docs/android-tv-remote.png">
     <img src="https://raw.githubusercontent.com/einfall/ha-android-media-session/main/docs/android-tv-remote.png" width="360" alt="Android-TV-Fernbedienung mit Steuerkreuz, Lautstärkeregler, App-Tasten und Eingangswahl">

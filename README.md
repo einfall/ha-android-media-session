@@ -4,6 +4,15 @@ See what is playing on an Android TV or Google TV, which app is open and which H
 
 [Open in Home Assistant Marketplace or HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=einfall&repository=ha-android-media-session&category=integration) · [Deutsche Anleitung](README.de.md) · [Report an issue](https://github.com/einfall/ha-android-media-session/issues)
 
+[Skip to setup](#setup)
+
+<p align="center">
+  <a href="https://github.com/einfall/ha-android-media-session/blob/main/docs/android-tv-device.png">
+    <img src="https://raw.githubusercontent.com/einfall/ha-android-media-session/main/docs/android-tv-device.png" width="900" alt="Home Assistant device page with TV controls, HDMI sensors and an activity log">
+  </a><br>
+  <em>The PlayStation 5 is active on HDMI 1. Audio goes to the Sonos Arc on HDMI 2.</em>
+</p>
+
 <p align="center">
   <a href="https://github.com/einfall/ha-android-media-session/blob/main/docs/android-tv-remote.png">
     <img src="https://raw.githubusercontent.com/einfall/ha-android-media-session/main/docs/android-tv-remote.png" width="360" alt="Android TV remote with navigation, volume controls, app shortcuts and an input selector">
