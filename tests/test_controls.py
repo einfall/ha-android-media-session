@@ -10,7 +10,7 @@ from pathlib import Path
 import sys
 from types import ModuleType, SimpleNamespace
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 
 def _load():
@@ -132,6 +132,77 @@ class Controls(unittest.IsolatedAsyncioTestCase):
         self.tv.data = await self.tv._async_update_data()
         self.assertIsNone(source.native_value)
         self.assertEqual(self.shell.await_count, 3)
+
+    async def test_cec_name_logo_ports_and_audio_follow_real_tv_input(self):
+        from test_cec import _TV
+        from test_hdmi import dump
+
+        self.tv.hass.async_add_executor_job = AsyncMock(side_effect=lambda func: func())
+        self.tv.entry.title = "Android TV Plus"
+        self.tv.entry.unique_id = "test"
+        self.tv.entry.runtime_data = self.tv
+        self.tv.entry.async_on_unload = Mock()
+        self.tv.async_add_listener = Mock()
+        self.tv._apps_read = True
+        discovered = []
+        await sensor.async_setup_entry(self.tv.hass, self.tv.entry, discovered.extend)
+        listener = self.tv.async_add_listener.call_args.args[0]
+        self.assertEqual(len(discovered), 8)
+        self.states["media_player.tv"].attributes.update(app_id="org.droidtv.playtv")
+        raw = (
+            "110.0 0.0\npackage=org.droidtv.playtv\nactive=true\n"
+            "state=PlaybackState {state=1, position=-1, actions=0}\n"
+            "metadata: size=1, description=Audiosystem, null, null\n"
+            + coord._CEC_MARKER + "\n" + _TV.replace("Game Console", "PlayStation 5")
+        )
+        self.shell.side_effect = [
+            raw, dump(), raw, dump(),
+            raw.replace("org.droidtv.playtv", "com.netflix.ninja"),
+            raw.partition(coord._CEC_MARKER)[0], dump(),
+        ]
+        player = media_player.TVPlayer(self.tv, "player")
+        art = image_platform.TVPicture(self.tv, "poster", "Cover")
+        self.tv.data = await self.tv._async_update_data()
+        listener()
+        by_name = {s._attr_name: s for s in discovered}
+        self.assertEqual(len(discovered), 12)
+        self.assertEqual(player.media_title, "PlayStation 5")
+        self.assertEqual(player.media_artist, "HDMI 1")
+        self.assertEqual(player.state, "on")
+        attrs = player.extra_state_attributes
+        self.assertEqual(attrs["hdmi_audio_device"], "Sound System")
+        self.assertTrue(attrs["arc_established"])
+        self.assertEqual(attrs["hdmi_power"], "on")
+        self.assertEqual(attrs["session_title"], "Audiosystem")
+        self.assertEqual(by_name["HDMI 1"].native_value, "PlayStation 5")
+        self.assertTrue(by_name["HDMI 1"].extra_state_attributes["active"])
+        self.assertFalse(by_name["HDMI 2"].extra_state_attributes["active"])
+        self.assertEqual(by_name["HDMI 3"].native_value, "Kein CEC-Gerät erkannt")
+        self.assertEqual(by_name["HDMI-Gerätestatus"].native_value, "Eingeschaltet")
+        self.assertEqual(by_name["HDMI-Audioausgabe"].native_value, "Sound System")
+        self.assertEqual(by_name["Untertitel"].native_value, "HDMI 1")
+        png = await art.async_image()
+        self.assertTrue(png.startswith(b"\x89PNG"))
+        self.assertEqual(await player.async_get_media_image(), (png, "image/png"))
+        stamp = art.image_last_updated
+        self.tv.data = await self.tv._async_update_data()
+        listener()
+        self.assertEqual(len(discovered), 12)
+        self.assertEqual(stamp, art.image_last_updated)
+        self.tv.hass.async_add_executor_job.assert_awaited_once()
+        self.states["media_player.tv"].attributes.update(app_id="com.netflix.ninja")
+        self.tv.data = await self.tv._async_update_data()
+        self.assertFalse(by_name["HDMI 1"].extra_state_attributes["active"])
+        self.assertEqual(by_name["HDMI 1"].extra_state_attributes["power"], "on")
+        self.assertIsNone(by_name["HDMI-Gerät"].native_value)
+        self.assertIsNone(await art.async_image())
+        self.assertIsNone(player.media_image_hash)
+        self.states["media_player.tv"].attributes.update(app_id="org.droidtv.playtv")
+        self.tv.data = await self.tv._async_update_data()
+        self.assertEqual(player.media_title, "HDMI 1")
+        self.assertFalse(by_name["HDMI 1"].available)
+        self.assertIsNone(by_name["HDMI-Audioausgabe"].native_value)
+        self.assertIsNone(player.media_image_hash)
 
     async def test_navigation_and_volume(self):
         await remote.TVRemote.async_send_command(

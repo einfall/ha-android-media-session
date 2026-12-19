@@ -20,12 +20,21 @@ Tested with Home Assistant Core 2026.12.2 and a Philips Android TV. Firmware sup
 | Media player | Source, media title, playback controls, volume, mute and artwork when available |
 | Remote | Navigation, Home, Back, OK, channel and media keys, digits and app launch |
 | Aktive Quelle | Current source, such as HDMI 1, or the foreground app |
+| HDMI-Gerät, HDMI-Gerätestatus | Device and reported power state on the selected input |
+| HDMI 1, HDMI 2, … | One sensor for each reported HDMI input, with separate `active` and `power` attributes |
+| HDMI-Audioausgabe | External audio device reported by the TV when system audio or ARC is active |
 | App | Android foreground application |
-| Medientitel, Untertitel, MediaSession | Original title, second line and playback state reported by Android |
-| Senderlogo oder Cover | Channel logo or cover from a compatible iTV session |
+| Medientitel, Untertitel, MediaSession | Title, second line and playback state. On a recognized HDMI input the title and second line show device and port. |
+| Senderlogo oder Cover | PlayStation logo for a recognized console, or artwork from compatible iTV sessions |
 | Sendungsbild oder Hintergrund | Programme image, backdrop or Luma Dock wallpaper preview |
 
 When HDMI is active, the player exposes `hdmi_input` and the numeric `hdmi_port`. For example, a TV can call HDMI 1 `HW5` internally. The integration checks the main Android TV session and hardware port mapping or an explicit source label. A list of connected cables alone is insufficient. Some televisions expose neither. The original Android metadata remains in the `session_*` attributes. An external streaming stick cannot identify an input selected on a separate TV unless that information is available from the TV.
+
+### HDMI devices and audio
+
+The player shows the device name as the title and the input as its second line. It exposes `hdmi_device`, `hdmi_power`, `hdmi_ports`, `hdmi_audio_device`, `hdmi_audio_port`, `system_audio`, `system_audio_muted`, `arc_established` and `earc_enabled` when the firmware supplies them. The eARC setting alone does not confirm an active eARC connection.
+
+The input selected on the TV and the power reported by a device are independent. For a floor plan, check the port sensor's `active` flag together with its `power` attribute. Power values are `on`, `standby`, `turning_on`, `turning_off` and `unknown`. CEC reports can lag behind a device change. A port without a CEC device can still have a cable or an active video signal. The PlayStation image is a local identification icon, not game artwork.
 
 ### Remote example
 
@@ -45,7 +54,7 @@ data:
 
 ### Optional dashboard
 
-The standard Home Assistant controls work immediately. To add the German remote card, copy [wohnzimmer-tv.js](www/wohnzimmer-tv.js) into `/config/www/`. Register `/local/wohnzimmer-tv.js?v=1.2.0` as a JavaScript module in dashboard resources. In a new dashboard, adapt [dashboard.json](dashboard.json) to your entity IDs and app packages. The card is installed separately from the integration.
+The standard Home Assistant controls work immediately. To add the German remote card, copy [wohnzimmer-tv.js](www/wohnzimmer-tv.js) into `/config/www/`. Register `/local/wohnzimmer-tv.js?v=1.3.0` as a JavaScript module in dashboard resources. In a new dashboard, adapt [dashboard.json](dashboard.json) to your entity IDs and app packages. The card is installed separately from the integration. **Mehr** shows the port overview.
 
 ## Data and limitations
 
@@ -59,6 +68,7 @@ The standard Home Assistant controls work immediately. To add the German remote 
 ```sh
 python -B -m unittest discover -s tests -v
 node --check www/wohnzimmer-tv.js
+node --test tests/test_card.cjs
 ```
 
 The tests simulate the Home Assistant boundary and exercise the session parser, HDMI mapping, remote actions and artwork caches.
@@ -66,3 +76,5 @@ The tests simulate the Home Assistant boundary and exercise the session parser, 
 ## License
 
 [MIT](LICENSE). The public integration icon is [Television from Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji/tree/main/assets/Television), distributed under its [MIT license](THIRD_PARTY_NOTICES.md).
+
+The PlayStation identification image is a third-party brand asset. See [third-party notices](THIRD_PARTY_NOTICES.md).

@@ -17,10 +17,24 @@ Bei einem erkannten Eingang zeigt der Player zum Beispiel **HDMI 1**. Die Attrib
 
 Einzelne Fernseher melden nur eine Liste der vorhandenen Anschlüsse. Wenn der aktive Anschluss nicht eindeutig erkennbar ist, zeigt die Integration keine HDMI-Nummer an. Ein externer Google-TV-Stick kennt den gewählten Anschluss des Fernsehers meist nicht.
 
+## Geräte und Ton über HDMI-CEC
+
+Bei erkannter Konsole zeigt der Player etwa **PlayStation 5** als Titel und **HDMI 1** als zweite Zeile. Die Sensoren **HDMI-Gerät**, **HDMI-Gerätestatus** und **HDMI-Audioausgabe** melden Gerät, Betriebszustand und das aktive externe Audiosystem. Die ursprünglichen Sitzungsdaten bleiben in den Attributen erhalten. Die Fernbedienung listet unter **Mehr** die erkannten Anschlüsse auf.
+
+Jeder gemeldete Eingang erhält einen eigenen Sensor. Dessen Attribut `active` zeigt, ob der Anschluss gerade ausgewählt ist. `power` ist der letzte vom Gerät gemeldete CEC-Zustand. Eine eingeschaltete Konsole kann auch im Hintergrund weiterlaufen. CEC-Meldungen können verzögert sein. Ein Anschluss ohne CEC-Meldung kann belegt sein. `arc_established` beschreibt die gemeldete ARC-Verbindung. `earc_enabled` zeigt nur die Einstellung.
+
+Beispiel für einen Grundriss mit einem Gerät namens „Android TV Plus“ und einer Konsole an HDMI 1. Passe die Entitäts-ID an dein Gerät an.
+
+```jinja
+{{ is_state('sensor.android_tv_plus_hdmi_1', 'PlayStation 5')
+   and is_state_attr('sensor.android_tv_plus_hdmi_1', 'active', true)
+   and is_state_attr('sensor.android_tv_plus_hdmi_1', 'power', 'on') }}
+```
+
 ## Bilder und Fernbedienung
 
 Das Senderlogo, Cover und Sendungsbild erfordern einen kompatiblen Bildexport der abgespielten App. Bei Luma Dock kann **Sendungsbild oder Hintergrund** das Vorschaubild anzeigen, auch wenn die Sitzung `none` meldet. Bei fehlenden Bildern bleibt die jeweilige Entität nicht verfügbar. Dieses Repository enthält ausschließlich die Home-Assistant-Integration, Tests und die optionale Karte.
 
-Für die Zusatzkarte kopiere [wohnzimmer-tv.js](www/wohnzimmer-tv.js) nach `/config/www/`. Registriere `/local/wohnzimmer-tv.js?v=1.2.0` als JavaScript-Modul. Verwende [dashboard.json](dashboard.json) in einem neuen Dashboard und passe die beiden Entitäten und die App-Pakete an. Die Karte wird separat installiert.
+Das Logo einer erkannten PlayStation ist in der Integration enthalten. Für die Zusatzkarte kopiere [wohnzimmer-tv.js](www/wohnzimmer-tv.js) nach `/config/www/`. Registriere `/local/wohnzimmer-tv.js?v=1.3.0` als JavaScript-Modul. Verwende [dashboard.json](dashboard.json) in einem neuen Dashboard und passe die beiden Entitäten und die App-Pakete an. Die Karte wird separat installiert.
 
 Home Assistant kann App-Namen und Titel im Verlauf speichern. Entferne persönliche Daten, Tokens, Netzwerkadressen und Stream-URLs aus Fehlerberichten.

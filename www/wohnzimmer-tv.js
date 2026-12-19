@@ -11,6 +11,12 @@
     error: "Fehler", connecting: "Verbindet", fast_forwarding: "Vorlauf",
     rewinding: "Rücklauf", skipping_to_next: "Weiter", skipping_to_previous: "Zurück"
   };
+  const powerStates = new Map([
+    ["on","Ein"], ["standby","Standby"], ["turning_on","Startet"],
+    ["turning_off","Schaltet aus"]
+  ]);
+  const powerText = value => powerStates.get(value) || "Unbekannt";
+  const deviceName = value => typeof value === "string" ? value.trim() : "";
   const clock = seconds => {
     const n = Math.max(0, Math.floor(seconds));
     const pad = x => String(x).padStart(2, "0");
@@ -48,12 +54,19 @@
     .screen {background:linear-gradient(105deg,#071824bd,#0a1422c9); padding:13px 15px; border-radius:18px; border:1px solid #9deee61c}
     #artwork {display:block; width:100%; aspect-ratio:16/9; max-height:218px; object-fit:contain; border-radius:10px; margin-bottom:10px; background:#061321}
     #artwork[data-mode=channel_logo] {height:95px; padding:11px; background:radial-gradient(ellipse at center,#3c5269,#102034)}
+    #artwork[data-mode=hdmi_logo] {height:104px; padding:13px; background:radial-gradient(ellipse at center,#294b61,#0a1929)}
     #artwork[data-mode=poster] {height:212px; background:linear-gradient(90deg,#12293b,#081620,#12293b)}
     #app {color:var(--aqua); font-size:13px; font-weight:650; flex:1}
     #state,#sub,.meta {color:var(--sub); font-size:12px}
     #title {font-size:19px; line-height:1.25; letter-spacing:-.35px; margin:4px 0 1px; font-weight:650;
       overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere}
     #sub {font-size:13px; margin-top:3px}
+    #audio {font-size:12px; color:var(--sub); margin-top:7px; gap:6px}
+    #audio ha-icon {--mdc-icon-size:16px; color:var(--aqua)}
+    #ports {display:grid; gap:4px; margin-top:12px; font-size:12px}
+    #ports .row {padding:8px 10px; background:#ffffff08; border:1px solid var(--edge); border-radius:11px; color:var(--sub)}
+    #ports .active {border-color:#4baca3; color:var(--aqua); background:#1a4148}
+    #ports .cut {flex:1; color:var(--ink); font-size:13px}
     #time {margin-top:9px; font-size:11px; color:var(--sub); font-variant-numeric:tabular-nums}
     #bar {height:4px; flex:1; border-radius:3px; background:#30465a; overflow:hidden}
     #fill {height:100%; background:var(--aqua); transform-origin:left}
@@ -115,6 +128,7 @@
         <img id="artwork" alt="Aktuelles Medienbild" hidden>
         <div class="row"><span id="app" class="cut"></span><span id="state"></span></div>
         <div id="title"></div><div class="cut" id="sub"></div>
+        <div id="audio" class="row" hidden>${icon("speaker")}<span id="audioText" class="cut"></span></div>
         <div class="row" id="time" hidden><span id="elapsed"></span><div id="bar"><div id="fill"></div></div><span id="duration"></span></div>
       </div>
       <div id="error" role="alert" hidden></div>
@@ -146,6 +160,7 @@
         <button id="more" aria-controls="extra" aria-expanded="false">${icon("dialpad")}Mehr</button>
       </div>
       <div id="extra" hidden>
+        <div id="ports" role="group" aria-label="HDMI-Anschlüsse" hidden></div>
         <div class="grid numbers">
           ${[1,2,3].map(n=>key(n,n)).join("")}${key("INFO","Info","information-outline")}
           ${[4,5,6].map(n=>key(n,n)).join("")}${key("SETTINGS","Einstellungen","cog-outline")}
@@ -165,7 +180,7 @@
       this.keys = [...root.querySelectorAll("[data-key]")];
       this.keys.forEach(b => b.onclick = () => this.send(b.dataset.key));
       const u = this.ui;
-      u.artwork.onload = () => { u.artwork.hidden = false; };
+      u.artwork.onload = () => { u.artwork.hidden = !this.artworkPath; };
       u.artwork.onerror = () => { u.artwork.hidden = true; };
       u.power.onclick = () => this.call("toggle");
       u.sources.onchange = () => {
@@ -242,6 +257,33 @@
       }
     }
 
+    showPorts(ports, hdmi) {
+      const signature = JSON.stringify([hdmi,ports]);
+      if (signature === this.portKey) return;
+      this.portKey = signature;
+      const el = this.ui.ports;
+      const rows = [];
+      for (const [id, port] of Object.entries(ports || {})) {
+        if (!/^[1-9]\d*$/.test(id) || !port || typeof port !== "object") continue;
+        const row = document.createElement("div");
+        const input = "HDMI " + id;
+        const active = hdmi === input && port.active === true;
+        row.className = active ? "row active" : "row";
+        if (active) row.setAttribute("aria-current","true");
+        const label = document.createElement("b"), name = document.createElement("span"), state = document.createElement("span");
+        label.textContent = input + (port.arc_capable === true ? " · ARC" : "");
+        name.className = "cut";
+        name.textContent = deviceName(port.name) || "–";
+        state.textContent = powerText(port.power);
+        row.title = [input, deviceName(port.name), state.textContent,
+          port.cec_capable === true && "CEC-fähig", port.arc_capable === true && "ARC-fähig"].filter(Boolean).join(" · ");
+        row.append(label,name,state);
+        rows.push(row);
+      }
+      el.replaceChildren(...rows);
+      el.hidden = !rows.length;
+    }
+
     render() {
       if (!this.cfg || !this.ha) return;
       const c = this.cfg, u = this.ui;
@@ -253,12 +295,18 @@
       const connected = on && this.remote && this.remote.state !== "unavailable";
       const mode = a.session_state || p?.state;
       const app = a.app_name || a.app_id;
-      const hdmi = on && /^HDMI [1-9]\d*$/.test(a.hdmi_input || "") ? a.hdmi_input : "";
-      const title = hdmi || a.media_title;
+      const hdmi = on && typeof a.hdmi_input === "string" && /^HDMI [1-9]\d*$/.test(a.hdmi_input) ? a.hdmi_input : "";
+      const port = hdmi && a.hdmi_ports?.[hdmi.slice(5)];
+      const active = port?.active === true ? port : null;
+      const device = hdmi && (deviceName(a.hdmi_device) || deviceName(active?.name));
+      const title = device || hdmi || a.media_title;
+      const arc = a.arc_established === true ? "ARC aktiv" : a.arc_established === false ? "ARC inaktiv" : "";
+      const audio = [deviceName(a.hdmi_audio_device), arc].filter(Boolean).join(" · ");
       const subtitle = [...new Set([a.media_artist, a.session_subtitle, a.session_description].filter(x => x && x !== title))].join(" · ");
-      const picture = on && typeof a.entity_picture === "string" &&
+      const picture = on && Boolean(hdmi) === (a.artwork_type === "hdmi_logo") && typeof a.entity_picture === "string" &&
         a.entity_picture.startsWith("/api/media_player_proxy/") ? a.entity_picture : "";
       u.artwork.dataset.mode = a.artwork_type || "";
+      u.artwork.alt = hdmi ? "Gerätelogo" : "Aktuelles Medienbild";
       if (picture !== this.artworkPath) {
         this.artworkPath = picture;
         u.artwork.hidden = true;
@@ -274,16 +322,24 @@
       u.status.classList.toggle("on", on);
       u.status.textContent = missing ? "Offline" : on ? "An" : "Aus";
       u.app.textContent = hdmi ? "Aktiver Eingang" : on && app ? (title && title !== app ? app : "Aktive App") : "Android TV";
-      u.state.textContent = on ? (states[mode] || (a.session_package ? "Bereit" : "Keine Session")) : "";
+      u.state.textContent = hdmi ? powerText(a.hdmi_power ?? active?.power) :
+        on ? (states[mode] || (a.session_package ? "Bereit" : "Keine Session")) : "";
       u.title.textContent = on ? title || app || a.source || "Keine aktive App" : missing ? "TV nicht erreichbar" : "Fernseher ausgeschaltet";
       u.title.title = u.title.textContent;
-      u.sub.textContent = on ? (!connected ? "Fernbedienung nicht verfügbar" : subtitle) : "";
+      u.sub.textContent = on ? [device && hdmi, !connected ? "Fernbedienung nicht verfügbar" : !hdmi && subtitle].filter(Boolean).join(" · ") : "";
       u.sub.hidden = !u.sub.textContent;
       u.sub.title = u.sub.textContent;
+      u.audioText.textContent = hdmi ? audio : "";
+      u.audio.hidden = !u.audioText.textContent;
+      u.audio.title = u.audioText.textContent;
+      this.showPorts(on && a.hdmi_ports, hdmi);
       u.level.textContent = !on ? "–" : a.is_volume_muted ? "Stumm" : Number.isFinite(a.volume_level) ? Math.round(a.volume_level * 100) + " %" : "Ton";
       u.volume.title = a.volume_source || "Lautstärke";
       u.meta.textContent = on ? [
-        hdmi && "Quelle · " + hdmi, app && "App · " + app,
+        hdmi && "Quelle · " + hdmi, device && "Gerät · " + device,
+        audio && "HDMI-Audio · " + audio,
+        typeof a.earc_enabled === "boolean" && "eARC-Einstellung · " + (a.earc_enabled ? "Ein" : "Aus"),
+        app && "App · " + app,
         (a.session_title || (!hdmi && title)) && "Titel · " + (a.session_title || title), subtitle,
         a.session_package && "Session · " + a.session_package,
         a.volume_source && "Ton · " + a.volume_source
@@ -307,7 +363,7 @@
         u.sources.value = hdmi && sources.includes(hdmi) ? hdmi : "";
       }
       clearInterval(this.timer);
-      u.time.hidden = !on || !Number.isFinite(a.media_position) || a.media_position < 0;
+      u.time.hidden = !on || !!hdmi || !Number.isFinite(a.media_position) || a.media_position < 0;
       if (u.time.hidden) return;
       const duration = a.media_duration > 0 ? a.media_duration : null;
       u.bar.hidden = !duration;

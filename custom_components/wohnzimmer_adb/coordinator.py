@@ -3,6 +3,7 @@
 import asyncio
 from datetime import timedelta
 import logging
+from pathlib import Path
 import re
 
 from homeassistant.core import callback
@@ -13,9 +14,10 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.update_coordinator import CoordinatorEntity, DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
+from .cec import CEC_COMMAND, parse_cec
 from .const import APPS, AUDIO, DOMAIN, KEYS, POLL_COMMAND
 from .hdmi import INPUT_COMMAND, active_hdmi, should_poll
-from .itv_cover import ITVArtwork
+from .itv_cover import ITVArtwork, _picture
 from .media_session import parse_media_session
 from .wallpaper_cover import WallpaperCover
 
@@ -23,6 +25,35 @@ _LOGGER = logging.getLogger(__name__)
 _PACKAGE = re.compile(r"[a-zA-Z][a-zA-Z0-9_]*(?:[.][a-zA-Z][a-zA-Z0-9_]*)+")
 _OFFLINE = {"unknown", "unavailable"}
 _FIELDS = ("adb_player", "tv_remote", "tv_player", "audio_player")
+_CEC_MARKER = "__ANDROIDTV_CEC_STATE__"
+_POLL = f"{POLL_COMMAND}; echo {_CEC_MARKER}; {CEC_COMMAND}"
+_PLAYSTATION = re.compile(r"^(?:sony\s+)?(?:playstation|ps\s*[345])(?:[\s®™_-]|$)", re.I)
+
+
+def _hdmi_data(cec, hdmi):
+    """Keep the live TV input authoritative even when CEC remembers a prior route."""
+    number = int(hdmi.split()[-1]) if hdmi else None
+    ports = {
+        str(key): {**item, "active": key == number}
+        for key, item in cec.get("ports", {}).items()
+    }
+    active = ports.get(str(number), {})
+    audio = cec.get("audio_device")
+    if not audio and cec.get("system_audio") is True:
+        audio = "Externes Audiosystem"
+    result = {
+        "hdmi_ports": ports,
+        "hdmi_device": active.get("name"),
+        "hdmi_power": active.get("power") if hdmi else None,
+        "hdmi_audio_device": audio,
+        "hdmi_audio_port": cec.get("audio_port"),
+        "hdmi_cec_enabled": cec.get("enabled"),
+    }
+    for key in ("arc_established", "earc_enabled", "system_audio", "system_audio_muted"):
+        result[key] = cec.get(key)
+    if hdmi:
+        result.update(hdmi_input=hdmi, hdmi_port=number)
+    return {k: v for k, v in result.items() if v is not None}
 
 
 class TVCoordinator(DataUpdateCoordinator):
@@ -40,6 +71,17 @@ class TVCoordinator(DataUpdateCoordinator):
         self._apps_read = False
         self.wallpaper_cover = WallpaperCover()
         self.itv = ITVArtwork()
+        self.hdmi_logo = None
+
+    async def _update_logo(self, device):
+        if not _PLAYSTATION.match(device or ""):
+            self.hdmi_logo = None
+        elif self.hdmi_logo is None:
+            try:
+                path = Path(__file__).with_name("playstation.png")
+                self.hdmi_logo = _picture(await self.hass.async_add_executor_job(path.read_bytes))
+            except (OSError, ValueError):
+                _LOGGER.debug("PlayStation artwork missing or invalid")
 
     def target(self, field):
         data = self.entry.data
@@ -113,6 +155,7 @@ class TVCoordinator(DataUpdateCoordinator):
             self.timing({}, 0)
             self.wallpaper_cover.clear()
             self.itv.clear()
+            self.hdmi_logo = None
             return {"available": bool(power), "on": False, "session": {}, "status": "off"}
         attrs = adb.attributes if adb else {}
         tv_attrs = tv.attributes if tv else {}
@@ -124,6 +167,7 @@ class TVCoordinator(DataUpdateCoordinator):
         app = app or attrs.get("app_name") or activity or app_id
         session, uptime, status = {}, 0, "unavailable"
         input_dump = ""
+        cec = {}
         if adb and adb.state != "off" and (client := self.client()):
             if not self._apps_read:
                 try:
@@ -135,9 +179,12 @@ class TVCoordinator(DataUpdateCoordinator):
                 except Exception as exc:
                     _LOGGER.debug("Could not enumerate apps (%s)", type(exc).__name__)
             try:
-                result = await client.adb_shell(POLL_COMMAND)
+                result = await client.adb_shell(_POLL)
                 if isinstance(result, bytes):
                     result = result.decode("utf-8", errors="replace")
+                if result:
+                    result, _, raw_cec = result.partition(_CEC_MARKER)
+                    cec = parse_cec(raw_cec)
                 if result and ("Sessions Stack" in result or "package=" in result):
                     if stamp := re.match(r"^\s*(\d+(?:\.\d+)?)\s", result):
                         uptime = float(stamp[1])
@@ -162,6 +209,14 @@ class TVCoordinator(DataUpdateCoordinator):
         reported_source = tv_attrs.get("source")
         hdmi = active_hdmi(reported_source, attrs.get("hdmi_input") or attrs.get("source"),
                            app_id, input_dump)
+        details = _hdmi_data(cec, hdmi)
+        await self._update_logo(details.get("hdmi_device"))
+        if hdmi:
+            # A paused Android app may still advertise artwork behind a physical input.
+            self.itv.clear()
+            self.wallpaper_cover.clear()
+            pos, stamp = None, None
+        primary = self.hdmi_logo or self.itv.primary
         # A TV integration may retain its last hardware input while an app is open.
         if reported_source and ("hdmi" in reported_source.lower() or not should_poll(app_id)):
             reported_source = None
@@ -170,11 +225,14 @@ class TVCoordinator(DataUpdateCoordinator):
             "session": session, "status": status, "position": pos, "timestamp": stamp,
             "source": hdmi or reported_source or app,
             "hdmi_input": hdmi,
+            "hdmi": details,
             "inputs": tuple(tv_attrs.get("source_list") or ()),
             "adb_state": adb.state if adb else None,
-            "cover_digest": self.itv.primary.digest if self.itv.primary else self.wallpaper_cover.digest,
+            "cover_digest": primary.digest if primary else self.wallpaper_cover.digest,
             "itv_packet": self.itv.packet_hash,
-            "artwork_type": self.itv.kind or ("wallpaper" if self.wallpaper_cover.digest else None),
+            "artwork_type": "hdmi_logo" if self.hdmi_logo else (
+                self.itv.kind or ("wallpaper" if self.wallpaper_cover.digest else None)
+            ),
         }
 
     async def service(self, field, action, **data):

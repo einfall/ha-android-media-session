@@ -34,6 +34,8 @@ class TVPlayer(TVEntity, MediaPlayerEntity):
         data = self.coordinator.data
         if not data["on"]:
             return S.OFF
+        if data.get("hdmi_input"):
+            return S.ON
         state = data["session"].get("state")
         if state is None and data["status"] == "unavailable":
             state = data.get("adb_state")
@@ -66,13 +68,16 @@ class TVPlayer(TVEntity, MediaPlayerEntity):
     @property
     def media_title(self):
         data = self.coordinator.data
-        return data.get("hdmi_input") or data["session"].get("title")
+        return (data.get("hdmi", {}).get("hdmi_device") or data.get("hdmi_input")
+                or data["session"].get("title"))
 
     @property
     def media_image_hash(self):
         return self.coordinator.data.get("cover_digest")
 
     async def async_get_media_image(self):
+        if (logo := self.coordinator.hdmi_logo) is not None:
+            return logo.content, logo.mime
         if (picture := self.coordinator.itv.primary) is not None:
             return picture.content, picture.mime
         if (content := self.coordinator.wallpaper_cover.content) is not None:
@@ -81,14 +86,20 @@ class TVPlayer(TVEntity, MediaPlayerEntity):
 
     @property
     def media_artist(self):
-        return self.coordinator.data["session"].get("artist")
+        data = self.coordinator.data
+        if data.get("hdmi_input"):
+            return data["hdmi_input"] if data.get("hdmi", {}).get("hdmi_device") else None
+        return data["session"].get("artist")
 
     @property
     def media_album_name(self):
-        return self.coordinator.data["session"].get("album")
+        data = self.coordinator.data
+        return None if data.get("hdmi_input") else data["session"].get("album")
 
     @property
     def media_duration(self):
+        if self.coordinator.data.get("hdmi_input"):
+            return None
         ms = self.coordinator.data["session"].get("duration_ms")
         return int(ms / 1000) if ms else None
 
@@ -106,9 +117,7 @@ class TVPlayer(TVEntity, MediaPlayerEntity):
         fields = {"session_" + k: v for k, v in data["session"].items()
                   if k not in ("media_id", "updated_ms", "buffered_position_ms", "position_ms")}
         fields["session_status"] = data["status"]
-        if hdmi := data.get("hdmi_input"):
-            fields["hdmi_input"] = hdmi
-            fields["hdmi_port"] = int(hdmi.split()[-1])
+        fields.update(data.get("hdmi", {}))
         if data.get("artwork_type"):
             fields["artwork_type"] = data["artwork_type"]
         fields["volume_source"] = self.coordinator.target("audio_player")

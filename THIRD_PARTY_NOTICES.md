@@ -1,3 +1,7 @@
+# PlayStation device identification
+
+The [PlayStation Network icon](https://github.com/home-assistant/brands/blob/master/core_integrations/playstation_network/icon.png) comes from Home Assistant Brands. The PlayStation name and logo belong to Sony Interactive Entertainment. This asset is used solely to identify a connected device. It is excluded from the software's MIT license. No affiliation or endorsement is implied.
+
 # Microsoft Fluent Emoji – Television
 
 Source [microsoft/fluentui-emoji](https://github.com/microsoft/fluentui-emoji/blob/main/assets/Television/3D/television_3d.png)

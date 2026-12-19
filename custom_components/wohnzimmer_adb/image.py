@@ -1,4 +1,4 @@
-"""Expose real iTV artwork and the current Luma Dock wallpaper preview."""
+"""Expose iTV artwork, the active HDMI logo and Luma Dock previews."""
 
 from homeassistant.components.image import ImageEntity
 
@@ -25,6 +25,8 @@ class TVPicture(TVEntity, ImageEntity):
 
     @property
     def picture(self):
+        if self._key == "poster" and self.coordinator.hdmi_logo is not None:
+            return self.coordinator.hdmi_logo
         if self._key == "background" and self.coordinator.data.get("artwork_type") == "wallpaper":
             wallpaper = self.coordinator.wallpaper_cover
             return wallpaper if wallpaper.content is not None else None
