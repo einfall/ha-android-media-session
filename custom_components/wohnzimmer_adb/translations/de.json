@@ -1,0 +1,20 @@
+{
+  "title": "Android TV – MediaSession & Remote",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Android-TV verbinden",
+        "description": "Wähle die vorhandene ADB-Verbindung. Optional kannst du die Android TV Remote, den Fernseher für HDMI und den Lautsprecher für die Lautstärke zuordnen.",
+        "data": {
+          "name": "Gerätename",
+          "adb_player": "Android Debug Bridge",
+          "tv_remote": "Android TV Remote",
+          "tv_player": "Fernseher für Eingänge und App-Namen",
+          "audio_player": "Lautsprecher für Lautstärke und Stumm"
+        }
+      }
+    },
+    "error": {"invalid": "Bitte wähle einen gültigen Eintrag."},
+    "abort": {"already_configured": "Dieser Fernseher ist bereits eingerichtet."}
+  }
+}

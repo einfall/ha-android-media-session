@@ -1,0 +1,27 @@
+{
+  "title": "Android TV Plus",
+  "views": [
+    {
+      "title": "Fernbedienung",
+      "path": "remote",
+      "icon": "mdi:remote-tv",
+      "type": "panel",
+      "cards": [
+        {
+          "type": "custom:wohnzimmer-tv",
+          "entity": "media_player.android_tv_plus",
+          "remote": "remote.android_tv_plus",
+          "name": "Android TV Plus",
+          "apps": {
+            "iTV": "com.welove.itv",
+            "TiviMate": "ar.tvplayer.tv",
+            "waipu.tv": "de.exaring.waipu",
+            "YouTube": "com.google.android.youtube.tv",
+            "Netflix": "com.netflix.ninja",
+            "Prime Video": "com.amazon.amazonvideo.livingroom"
+          }
+        }
+      ]
+    }
+  ]
+}

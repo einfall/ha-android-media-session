@@ -1,0 +1,20 @@
+{
+  "title": "Android TV – MediaSession & Remote",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Android TV",
+        "description": "Select your existing ADB player. Optionally add an Android TV remote, an input source player and a separate speaker.",
+        "data": {
+          "name": "Device name",
+          "adb_player": "Android Debug Bridge",
+          "tv_remote": "Android TV Remote",
+          "tv_player": "TV for inputs and app names",
+          "audio_player": "Speaker for volume and mute"
+        }
+      }
+    },
+    "error": {"invalid": "Please choose a valid entry."},
+    "abort": {"already_configured": "This TV is already configured."}
+  }
+}
