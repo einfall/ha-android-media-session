@@ -2,6 +2,13 @@
 
 Die Integration zeigt die laufende App, den Medientitel und den aktiven HDMI-Eingang in Home Assistant an. Über die Fernbedienung steuerst du Wiedergabe, Navigation und Ton.
 
+<p align="center">
+  <a href="https://github.com/einfall/ha-android-media-session/blob/main/docs/android-tv-remote.png">
+    <img src="https://raw.githubusercontent.com/einfall/ha-android-media-session/main/docs/android-tv-remote.png" width="360" alt="Android-TV-Fernbedienung mit Steuerkreuz, Lautstärkeregler, App-Tasten und Eingangswahl">
+  </a><br>
+  <em>Beispielansicht der optionalen Fernbedienung mit PlayStation 5 an HDMI 1 und Ton über Sonos Arc.</em>
+</p>
+
 ## Einrichtung
 
 1. Richte zuerst [Android Debug Bridge](https://www.home-assistant.io/integrations/androidtv/) in Home Assistant ein. Bestätige die Verbindung am Fernseher und prüfe, ob der ADB-Player erreichbar ist.

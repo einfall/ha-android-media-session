@@ -4,6 +4,13 @@ See what is playing on an Android TV or Google TV, which app is open and which H
 
 [Open in Home Assistant Marketplace or HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=einfall&repository=ha-android-media-session&category=integration) · [Deutsche Anleitung](README.de.md) · [Report an issue](https://github.com/einfall/ha-android-media-session/issues)
 
+<p align="center">
+  <a href="https://github.com/einfall/ha-android-media-session/blob/main/docs/android-tv-remote.png">
+    <img src="https://raw.githubusercontent.com/einfall/ha-android-media-session/main/docs/android-tv-remote.png" width="360" alt="Android TV remote with navigation, volume controls, app shortcuts and an input selector">
+  </a><br>
+  <em>The optional remote card shown with sample data for a PlayStation 5 on HDMI 1 and a Sonos Arc.</em>
+</p>
+
 ## Setup
 
 1. Set up [Android Debug Bridge](https://www.home-assistant.io/integrations/androidtv/) in Home Assistant and authorize the connection on the TV. Verify that the player is available. The integration reuses this connection.
