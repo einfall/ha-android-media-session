@@ -201,6 +201,90 @@ test("icon paths are local only and stale icons clear on HDMI, standby and disco
   assert.equal(u.artwork.src, picture);
 });
 
+const launchable = [
+  {package:"com.netflix.ninja", name:"Netflix", icon:"/wohnzimmer_adb/app-icons-v1/netflix.png"},
+  {package:"com.welove.itv", name:"iTV", icon:"/wohnzimmer_adb/app-icons-v1/itv.png"},
+  {package:"com.amazon.tv.launcher", name:"Fire TV", icon:"/wohnzimmer_adb/app-icons-v1/fire-tv.png"}
+];
+
+test("installed app tiles merge favorites by package, retain custom labels and launch the selected player", async () => {
+  const {card, u, calls, update} = fixture();
+  card.setConfig({...config, apps:{"Favorit":"com.welove.itv", "Nicht vorhanden":"org.test.absent",
+    "Fire":"Fire TV", "Doppelt":"com.amazon.tv.launcher"}});
+  const attrs = {launchable_apps:[...launchable,launchable[0]], app_id:"com.amazon.tv.launcher"};
+  update(attrs);
+  assert.equal(u.launcher.hidden, false);
+  assert.equal(u.appsToggle.hidden, true);
+  assert.deepEqual(u.apps.children.map(el => el.title), ["Favorit","Fire","Netflix"]);
+  const [, fire, netflix] = u.apps.children;
+  assert.equal(fire.attributes["aria-current"], "true");
+  assert.equal(fire.children[1].src, launchable[2].icon);
+  fire.children[1].onload();
+  assert.ok(fire.children[0].hidden && !fire.children[1].hidden);
+  await netflix.onclick();
+  assert.deepEqual(calls, [["media_player","select_source",{entity_id:config.entity,source:"com.netflix.ninja"}]]);
+  update({...attrs, ...hdmi});
+  assert.equal(u.apps.children[1], fire);
+  assert.equal(fire.attributes["aria-current"], "false");
+  update({launchable_apps:[]});
+  assert.equal(u.launcher.hidden, true);
+  assert.equal(u.apps.children.length, 0);
+  await fire.onclick();
+  assert.equal(calls.length, 1);
+});
+
+test("launch grid refuses unsafe packages and external icons, keeps names as text and falls back to initials", () => {
+  const {u, update} = fixture();
+  const unsafe = '<img src=x onerror="alert(1)">';
+  update({launchable_apps:[
+    {package:"a.b;cmd",name:"invalid"}, null, {package:"!com.netflix.ninja"},
+    {package:"org.test.one", name:"First App", icon:"https://example.invalid/x.png"},
+    {package:"org.test.two", name:unsafe, icon:"/wohnzimmer_adb/app-icons-v1/../file.png"},
+    {package:"org.test.three", name:"TV", icon:null},
+    launchable[0]
+  ]});
+  const [first, second, third, netflix] = u.apps.children;
+  assert.equal(u.apps.children.length, 4);
+  assert.equal(first.children.length, 2);
+  assert.equal(first.children[0].textContent, "FA");
+  assert.equal(second.children.length, 2);
+  assert.equal(second.children[1].textContent, unsafe);
+  assert.equal(third.children[0].textContent, "T");
+  netflix.children[1].onerror();
+  assert.equal(netflix.children[0].hidden, false);
+  assert.equal(netflix.children[1].hidden, true);
+});
+
+test("long lists expand on demand, survive state updates and do not launch from disabled or stale tiles", async () => {
+  const {card, u, calls, update} = fixture();
+  const attrs = {launchable_apps:Array.from({length:15}, (_,i) => ({package:"org.test.a"+i, name:"App "+i}))};
+  update(attrs);
+  const last = u.apps.children[14];
+  assert.equal(u.appsToggle.hidden, false);
+  assert.equal(u.apps.children.filter(b => !b.hidden).length, 6);
+  await last.onclick();
+  assert.equal(calls.length, 0);
+  u.appsToggle.click();
+  assert.equal(u.appsToggle.attributes["aria-expanded"], "true");
+  update({...attrs,app_id:"org.test.a14"});
+  assert.equal(last.hidden, false);
+  assert.equal(last.attributes["aria-current"], "true");
+  const pending = last.onclick();
+  await last.onclick();
+  await pending;
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][2].source, "org.test.a14");
+  for (const state of ["off","standby","unavailable","unknown"]) {
+    update(attrs, state);
+    assert.ok(last.disabled);
+    await last.onclick();
+  }
+  update(attrs);
+  card.setConfig({...config, entity:"media_player.other"});
+  await last.onclick();
+  assert.equal(calls.length, 1);
+});
+
 test("CEC strings stay plain text, malformed ports and external image URLs are ignored", () => {
   const {u, update} = fixture();
   const name = '<img src=x onerror="alert(1)">';

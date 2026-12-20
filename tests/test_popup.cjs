@@ -14,6 +14,8 @@ class Element {
     this.isConnected = true;
   }
   append(...children) { this.children.push(...children); }
+  replaceChildren(...children) { this.children = children; }
+  contains(child) { return this.children.includes(child); }
   attachShadow() { return this.shadowRoot = new Element(); }
   setAttribute(name, value) { this.attrs[name] = value; }
   removeAttribute(name) { delete this.attrs[name]; }
@@ -93,6 +95,108 @@ test("each key targets the integration's own remote after renaming", async () =>
   }
   assert.deepEqual(calls, keys.map(key =>
     ["remote", "send_command", {command: [key]}, {entity_id: remote}]));
+});
+
+const netflix = {
+  package: "com.netflix.ninja", name: "Netflix", icon: "/wohnzimmer_adb/app-icons-v1/netflix.png"
+};
+const fire = {
+  package: "com.amazon.tv.launcher", name: "Fire TV", icon: "/wohnzimmer_adb/app-icons-v1/fire-tv.png"
+};
+function setApps(view, hass, list, extra = {}, state = "on", id = player) {
+  hass.states[id] = {entity_id: id, state, attributes: {
+    custom_ui_more_info: tag, launchable_apps: list, app_id: fire.package, ...extra
+  }};
+  view.hass = hass;
+  view.stateObj = hass.states[id];
+}
+
+test("installed app grid tracks the selected TV and launches a package once", async () => {
+  const {view, hass, calls} = fixture();
+  assert.equal(view.launcher.hidden, true);
+  setApps(view, hass, [fire, netflix]);
+  assert.equal(view.launcher.hidden, false);
+  assert.equal(view.heading.textContent, "Installierte Apps");
+  const [home, button] = view.grid.children;
+  assert.equal(home.children[0].children[0].src, fire.icon);
+  assert.equal(home.attrs["aria-current"], "true");
+  assert.equal(button.attrs["aria-current"], "false");
+  assert.equal(button.attrs["aria-label"], "Netflix starten");
+  await Promise.all([button.onclick(), button.onclick()]);
+  await button.onclick();
+  assert.deepEqual(calls, [
+    ["media_player", "select_source", {source: netflix.package}, {entity_id: player}]
+  ]);
+  view.grid.scrollTop = 90;
+  setApps(view, hass, [fire, netflix], {app_id: netflix.package});
+  assert.equal(view.grid.children[1], button);
+  assert.equal(button.attrs["aria-current"], "true");
+  assert.equal(view.grid.scrollTop, 90);
+  setApps(view, hass, [fire, netflix], {hdmi_input: "HDMI 1"});
+  assert.ok(view.grid.children.every(b => b.attrs["aria-current"] === "false"));
+  view.hass = {...hass, language: "en"};
+  assert.equal(view.grid.children[0].attrs["aria-label"], "Open Fire TV");
+});
+
+test("installed apps are safe text with local icons or initials", () => {
+  const {view, hass} = fixture();
+  setApps(view, hass, [null, {}, {...fire, package: "x.tv;whoami"}, {...netflix, name: ""},
+    {name: "My App", package: "tv.my.app", icon: "https://example.invalid/a.png"},
+    {name: "<b>TV</b>", package: "tv.other", icon: "/wohnzimmer_adb/app-icons-v1/../file.png"},
+    fire, fire]);
+  assert.equal(view.grid.children.length, 3);
+  const [first, second, third] = view.grid.children;
+  assert.equal(first.children[0].textContent, "MA");
+  assert.equal(first.children[0].children.length, 0);
+  assert.equal(second.children[1].textContent, "<b>TV</b>");
+  assert.equal(second.children[0].children.length, 0);
+  third.children[0].children[0].onerror();
+  assert.equal(third.children[0].textContent, "FT");
+});
+
+test("stale, unavailable and disconnected buttons cannot launch an app", async () => {
+  const {view, hass, calls} = fixture();
+  for (const state of ["off", "unknown", "unavailable"]) {
+    setApps(view, hass, [netflix]);
+    const old = view.grid.children[0];
+    setApps(view, hass, [netflix], {}, state);
+    await old.onclick();
+    assert.equal(view.launcher.hidden, true);
+  }
+  setApps(view, hass, [netflix]);
+  const old = view.grid.children[0];
+  // The live list may have changed before the popup receives a new stateObj.
+  hass.states[player] = {entity_id: player, state: "on", attributes: {launchable_apps: [fire]}};
+  await old.onclick();
+  setApps(view, hass, [netflix]);
+  view.isConnected = false;
+  await view.grid.children[0].onclick();
+  view.isConnected = true;
+  const other = "media_player.second";
+  hass.entities = {...hass.entities, [other]: row(other, "different")};
+  hass.states["remote.test"] = {state: "on"};
+  setApps(view, hass, [netflix], {}, "on", other);
+  await old.onclick();
+  assert.deepEqual(calls, []);
+  await view.grid.children[0].onclick();
+  assert.deepEqual(calls[0], ["media_player", "select_source",
+    {source: netflix.package}, {entity_id: other}]);
+});
+
+test("app errors are shown only on the originating TV", async () => {
+  const {view, hass} = fixture();
+  setApps(view, hass, [fire, netflix]);
+  hass.callService = async () => { throw Error("offline"); };
+  await view.grid.children[0].onclick();
+  assert.match(view.message.textContent, /nicht gestartet/);
+  let fail;
+  hass.callService = () => new Promise((resolve, reject) => { fail = reject; });
+  const launch = view.grid.children[1].onclick();
+  assert.equal(view.grid.children[1].attrs["aria-busy"], "true");
+  setApps(view, hass, []);
+  fail(Error("offline"));
+  await launch;
+  assert.equal(view.message.textContent, "");
 });
 
 test("the app badge complements real artwork without repeating the logo", () => {

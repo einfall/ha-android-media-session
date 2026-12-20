@@ -102,6 +102,42 @@ class DirectControls(unittest.IsolatedAsyncioTestCase):
         ])
         self.hass.services.async_call.assert_not_called()
 
+    async def test_app_tiles_open_the_advertised_tv_and_standard_activities(self):
+        info = (_INFO + "package:com.example.demoPlayer\npackage:com.hidden.service\n"
+                "__ATV_LEANBACK__\ncom.netflix.ninja/.Home\n"
+                "__ATV_LAUNCHER__\ncom.example.demoPlayer/.Main\n")
+        await self.poll(_ACTIVE, info, _SESSION)
+        attrs = self.player.extra_state_attributes
+        self.assertIn("launchable_apps", self.player._unrecorded_attributes)
+        self.assertEqual(attrs["launchable_apps"], [
+            {"package": "com.netflix.ninja", "name": "Netflix",
+             "icon": "/wohnzimmer_adb/app-icons-v1/netflix.png"},
+            {"package": "com.example.demoPlayer", "name": "Demo Player", "icon": None},
+        ])
+        self.assertEqual(self.shell.await_count, 3)
+        for app, category in zip(attrs["launchable_apps"], ("LEANBACK_LAUNCHER", "LAUNCHER")):
+            await self.player.async_select_source(app["package"])
+            self.shell.assert_awaited_with("am start --user current -a android.intent.action.MAIN "
+                                           f"-c android.intent.category.{category} -p {app['package']}")
+        self.shell.return_value = "Error: Activity not started, unable to resolve Intent"
+        with self.assertRaises(RuntimeError):
+            await self.player.async_select_source("com.netflix.ninja")
+        self.hass.services.async_call.assert_not_called()
+
+    async def test_fire_tv_home_and_legacy_package_fallback(self):
+        info = (_INFO + "package:com.amazon.tv.launcher\npackage:com.amazon.firetv.youtube\n"
+                "package:com.amazon.tv.forcedotaupdater.v2\npackage:com.unknown.daemon\n")
+        await self.poll(_ACTIVE.replace("com.netflix.ninja", "com.amazon.tv.launcher"), info, "")
+        self.assertEqual(self.player.app_name, "Fire TV")
+        self.assertEqual(self.player.source, "Fire TV")
+        self.assertEqual(self.player.media_image_local, "/wohnzimmer_adb/app-icons-v1/fire-tv.png")
+        tiles = self.player.extra_state_attributes["launchable_apps"]
+        self.assertEqual({t["name"] for t in tiles}, {"Netflix", "Live-TV", "Fire TV", "YouTube"})
+        await self.player.async_select_source("com.amazon.tv.launcher")
+        self.shell.assert_awaited_with("input keyevent 3")
+        await self.poll(_ACTIVE.replace("com.netflix.ninja", "com.amazon.tv.forcedotaupdater.v2"), "", "")
+        self.assertEqual(self.player.app_name, "Fire TV · Systemupdate")
+
     async def test_safe_sources(self):
         await self.poll(_ACTIVE, _INFO, _SESSION)
         await self.tv.source("Netflix")

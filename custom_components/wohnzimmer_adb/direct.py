@@ -7,6 +7,7 @@ from time import monotonic
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.util import dt as dt_util
 
+from .app_logo import launchable_apps
 from .const import APPS
 from .direct_state import INFO_COMMAND, SNAPSHOT_COMMAND, parse_info, parse_snapshot
 from .transport import ADBError, DirectADB, async_wake
@@ -88,6 +89,7 @@ class DirectTV:
             snapshot["sampled_at"] = dt_util.utcnow()
             if reconnect or monotonic() >= self._refresh_info_at:
                 self.info = parse_info(await self.adb_shell(INFO_COMMAND))
+                self.info["launchable_apps"] = launchable_apps(self.info)
                 self._refresh_info_at = monotonic() + (900 if self.info["packages"] else 60)
         except ADBError as exc:
             self.snapshot = {}
@@ -140,6 +142,14 @@ class DirectTV:
         package = next((p for p, label in APPS.items() if label == name and p in packages), name)
         if not _PACKAGE.fullmatch(package) or package not in packages:
             raise ServiceValidationError("Unbekannte oder nicht installierte App.")
+        category = self.info.get("launchers", {}).get(package)
+        if category in ("LEANBACK_LAUNCHER", "LAUNCHER"):
+            await self._send(f"am start --user current -a android.intent.action.MAIN "
+                             f"-c android.intent.category.{category} -p {package}")
+            return
+        if package == "com.amazon.tv.launcher":
+            await self.key(3)
+            return
         await self._send(f"monkey -p {package} -c android.intent.category.LAUNCHER "
                          "-c android.intent.category.LEANBACK_LAUNCHER 1")
 

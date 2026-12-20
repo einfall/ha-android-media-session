@@ -41,6 +41,23 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+Fire TV
+-------
+
+app_icons/fire-tv.png uses the Amazon Fire TV wordmark from Simple Icons
+14.0.0, rendered in #FC4C02 on a white square. The logo belongs to Amazon.
+https://github.com/simple-icons/simple-icons/blob/14.0.0/icons/amazonfiretv.svg
+https://github.com/simple-icons/simple-icons/blob/14.0.0/LICENSE.md (CC0 1.0)
+
+Live TV and Settings
+--------------------
+
+app_icons/live-tv.png and app_icons/settings.png use the television-play
+and cog glyphs from Pictogrammers Material Design Icons, rendered in white
+on coloured squares. Source and license (Apache 2.0 text below)
+https://github.com/Templarian/MaterialDesign/tree/2424e748e0cc63ab7b9c095a099b9fe239b737c0/svg
+https://github.com/Templarian/MaterialDesign/blob/2424e748e0cc63ab7b9c095a099b9fe239b737c0/LICENSE
+
 Dashboard Icons
 ---------------
 

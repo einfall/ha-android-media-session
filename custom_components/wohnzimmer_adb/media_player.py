@@ -27,6 +27,9 @@ class TVPlayer(TVEntity, MediaPlayerEntity):
     """Expose native HA transport and audio controls."""
 
     more_info: str | None = None
+    _unrecorded_attributes = getattr(MediaPlayerEntity, "_unrecorded_attributes", frozenset()) | frozenset(
+        {"launchable_apps"}
+    )
     _attr_device_class = MediaPlayerDeviceClass.TV
     _attr_supported_features = (
         F.TURN_ON | F.TURN_OFF | F.PAUSE | F.PLAY | F.STOP | F.NEXT_TRACK |
@@ -135,6 +138,7 @@ class TVPlayer(TVEntity, MediaPlayerEntity):
         if data.get("artwork_type"):
             fields["artwork_type"] = data["artwork_type"]
         fields["connection_mode"] = "direct"
+        fields["launchable_apps"] = data.get("diagnostics", {}).get("launchable_apps", [])
         if self.more_info:
             fields["custom_ui_more_info"] = self.more_info
         fields["volume_source"] = ("direct" if self.coordinator.direct_audio

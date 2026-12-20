@@ -17,6 +17,32 @@
   ]);
   const powerText = value => powerStates.get(value) || "Unbekannt";
   const deviceName = value => typeof value === "string" ? value.trim() : "";
+  const localIcon = path => typeof path === "string" &&
+    /^\/wohnzimmer_adb\/app-icons-v1\/[a-z0-9-]+\.png$/.test(path) ? path : "";
+  const appList = (installed, shortcuts) => {
+    // Keep configured order and labels. Only legacy players need a manual list.
+    const automatic = installed !== undefined;
+    const available = new Map(), ordered = new Map();
+    for (const app of Array.isArray(installed) ? installed : []) {
+      const id = app?.package;
+      if (typeof id !== "string" || id.length > 255 ||
+          !/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(id)) continue;
+      if (!available.has(id)) available.set(id, {
+        source:id, label:deviceName(app.name) || id, icon:localIcon(app.icon)
+      });
+    }
+    for (const [label, source] of Object.entries(shortcuts || {})) {
+      if (typeof source !== "string" || !source) continue;
+      const match = available.get(source) || [...available.values()].find(app => app.label === source);
+      if (automatic && !match) continue;
+      const id = match?.source || source;
+      if (!ordered.has(id)) ordered.set(id, {
+        source:id, label:deviceName(label) || match?.label || id, icon:match?.icon || ""
+      });
+    }
+    for (const [id, app] of available) if (!ordered.has(id)) ordered.set(id, app);
+    return [...ordered.values()];
+  };
   const clock = seconds => {
     const n = Math.max(0, Math.floor(seconds));
     const pad = x => String(x).padStart(2, "0");
@@ -100,8 +126,15 @@
     .transport .play:hover:enabled {background:#b0f8ef}
     .transport .mute[aria-pressed=true] {background:#582f3e; color:#ffbdc3}
     .transport ha-icon {--mdc-icon-size:21px}
-    .apps:empty {display:none}
-    .apps button {padding:0 7px; font-size:13px; background:#142839}
+    #launcher {margin-top:16px; border-top:1px solid var(--edge)}
+    .app-heading {min-height:44px; justify-content:space-between}
+    .app-heading strong {font-size:14px; font-weight:650}
+    #appsToggle {font-size:12px; color:var(--aqua); background:none; border:none; box-shadow:none; padding:0 5px}
+    .apps {margin-top:0}
+    .apps button {padding:9px 5px; font-size:12px; background:#142839; flex-direction:column; gap:5px}
+    .apps .cut {max-width:100%}
+    .apps img,.initials {width:36px; height:36px; border-radius:10px; object-fit:contain}
+    .initials {display:grid; place-items:center; background:#28465c; color:#b6f3eb; font-size:15px}
     .apps button[aria-current=true] {background:#1a4148; border-color:#4baca3; color:var(--aqua)}
     .tools {grid-template-columns:minmax(0,1fr) auto}
     select,#more {background-color:#ffffff0a; color:#d5e0ed; font-size:13px; padding:0 12px}
@@ -161,7 +194,12 @@
         ${key("REWIND","Zurückspulen","rewind")}${key("PLAY_PAUSE","Wiedergabe oder Pause","play-pause","play")}
         ${key("FAST_FORWARD","Vorspulen","fast-forward")}${key("NEXT","Nächster Titel","skip-next")}
       </div>
-      <div id="apps" class="grid apps"></div>
+      <section id="launcher" aria-label="Apps" hidden>
+        <div class="row app-heading"><strong>Apps</strong>
+          <button type="button" id="appsToggle" aria-controls="apps" aria-expanded="false" hidden></button>
+        </div>
+        <div id="apps" class="grid apps"></div>
+      </section>
       <div class="grid tools">
         <select id="sources" aria-label="Quelle wählen"></select>
         <button id="more" aria-controls="extra" aria-expanded="false">${icon("dialpad")}Mehr</button>
@@ -201,6 +239,10 @@
         u.extra.hidden = !u.extra.hidden;
         u.more.setAttribute("aria-expanded", String(!u.extra.hidden));
       };
+      u.appsToggle.onclick = () => {
+        this.expanded = !this.expanded;
+        this.showAppRows();
+      };
       root.addEventListener("keydown", e => {
         if (e.target === u.sources || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
         const code = ({ArrowUp:"UP", ArrowDown:"DOWN", ArrowLeft:"LEFT", ArrowRight:"RIGHT",
@@ -225,18 +267,8 @@
       this.cfg = config;
       const u = this.ui;
       u.name.textContent = config.name || "Android TV Plus";
-      u.apps.replaceChildren();
-      for (const [label, source] of Object.entries(config.apps || {})) {
-        if (typeof source !== "string" || !source) continue;
-        const b = document.createElement("button"), name = document.createElement("span");
-        name.textContent = label;
-        name.className = "cut";
-        b.title = label;
-        b.dataset.source = source;
-        b.append(name);
-        b.onclick = () => this.call("select_source", {source});
-        u.apps.append(b);
-      }
+      this.appKey = null;
+      this.expanded = false;
       this.sourceKey = null;
       this.render();
     }
@@ -249,7 +281,11 @@
     }
     connectedCallback() { this.render(); }
     disconnectedCallback() { clearInterval(this.timer); clearTimeout(this.errorTimer); this.ui.error.hidden = true; }
-    getCardSize() { return 12 + Math.ceil(Object.keys(this.cfg?.apps || {}).length / 3); }
+    getCardSize() {
+      const count = this.ui.apps.children.length;
+      const rows = Math.ceil((this.expanded ? count : Math.min(6,count)) / 3);
+      return 12 + (rows ? 1 + Math.ceil(1.5 * rows) : 0);
+    }
     send(command) { return this.call("send_command", {command}); }
     async call(action, data = {}) {
       const remote = action === "send_command";
@@ -271,6 +307,66 @@
       img.hidden = true;
       if (path) img.src = path;
       else img.removeAttribute("src");
+    }
+
+    showAppRows() {
+      const {apps, appsToggle} = this.ui;
+      const count = apps.children.length;
+      appsToggle.hidden = count <= 6;
+      if (appsToggle.hidden) this.expanded = false;
+      appsToggle.textContent = this.expanded ? "Weniger" : "Alle anzeigen (" + count + ")";
+      appsToggle.setAttribute("aria-expanded", String(this.expanded));
+      for (let i = 0; i < count; i++) apps.children[i].hidden = !this.expanded && i >= 6;
+    }
+
+    showApps(attributes, on, hdmi) {
+      const list = appList(attributes.launchable_apps, this.cfg.apps);
+      const {apps, launcher} = this.ui;
+      const entity = this.cfg.entity;
+      const signature = JSON.stringify([entity, list]);
+      if (this.appKey !== signature) {
+        this.appKey = signature;
+        launcher.hidden = !list.length;
+        apps.replaceChildren(...list.map(({source, label, icon}) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.dataset.source = source;
+          b.title = label;
+          b.setAttribute("aria-label", label + " starten");
+          const initials = document.createElement("span");
+          initials.className = "initials";
+          initials.setAttribute("aria-hidden", "true");
+          initials.textContent = label.split(/\s+/).slice(0,2).map(word => [...word][0]).join("").toUpperCase();
+          b.append(initials);
+          if (icon) {
+            const image = document.createElement("img");
+            image.alt = "";
+            image.loading = "lazy";
+            image.hidden = true;
+            image.onload = () => { image.hidden = false; initials.hidden = true; };
+            image.onerror = () => { image.hidden = true; initials.hidden = false; };
+            image.src = icon;
+            b.append(image);
+          }
+          const name = document.createElement("span");
+          name.className = "cut";
+          name.textContent = label;
+          b.append(name);
+          b.onclick = async () => {
+            if (b.disabled || b.hidden || b.isConnected === false || this.appKey !== signature ||
+                this.ha.states[entity] !== this.player || this.launching) return;
+            this.launching = true;
+            try { await this.call("select_source", {source}); }
+            finally { this.launching = false; }
+          };
+          return b;
+        }));
+        this.showAppRows();
+      }
+      for (const b of apps.children) {
+        b.disabled = !on;
+        b.setAttribute("aria-current",String(on && !hdmi && attributes.app_id === b.dataset.source));
+      }
     }
 
     showPorts(ports, hdmi) {
@@ -319,8 +415,7 @@
       const arc = a.arc_established === true ? "ARC aktiv" : a.arc_established === false ? "ARC inaktiv" : "";
       const audio = [deviceName(a.hdmi_audio_device), arc].filter(Boolean).join(" · ");
       const subtitle = [...new Set([a.media_artist, a.session_subtitle, a.session_description].filter(x => x && x !== title))].join(" · ");
-      const appIcon = on && !hdmi && app && typeof a.app_icon === "string" &&
-        /^\/wohnzimmer_adb\/app-icons-v1\/[a-z0-9-]+\.png$/.test(a.app_icon) ? a.app_icon : "";
+      const appIcon = on && !hdmi && app ? localIcon(a.app_icon) : "";
       const picture = on && a.artwork_type !== "app_icon" &&
         Boolean(hdmi) === (a.artwork_type === "hdmi_logo") && typeof a.entity_picture === "string" &&
         a.entity_picture.startsWith("/api/media_player_proxy/") ? a.entity_picture : "";
@@ -359,10 +454,7 @@
         b.disabled = !connected;
         if (b.dataset.key === "MUTE") b.setAttribute("aria-pressed", String(on && !!a.is_volume_muted));
       }
-      for (const b of u.apps.children) {
-        b.disabled = !on;
-        b.setAttribute("aria-current",String(on && a.app_id === b.dataset.source));
-      }
+      this.showApps(a, on, hdmi);
       const sources = [...new Set((c.inputs || a.source_list || []).filter(x => typeof x === "string" && x))];
       const sourceKey = JSON.stringify(sources);
       if (sourceKey !== this.sourceKey) {

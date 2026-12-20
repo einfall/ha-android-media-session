@@ -14,7 +14,7 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.update_coordinator import CoordinatorEntity, DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
-from .app_logo import ICONS, LABELS
+from .app_logo import display_name
 from .cec import CEC_COMMAND, parse_cec
 from .const import APPS, AUDIO, DOMAIN, KEYS, POLL_COMMAND
 from .direct import DirectTV
@@ -184,7 +184,7 @@ class TVCoordinator(DataUpdateCoordinator):
     async def _collect(self, attrs, tv_attrs):
         """Read media, input data and artwork directly from this TV."""
         app_id = attrs.get("app_id")
-        app = APPS.get(app_id) or LABELS.get(ICONS.get(app_id))
+        app = display_name(app_id)
         if not app and app_id and app_id in (tv_attrs.get("app_id") or ""):
             app = tv_attrs.get("app_name")
         app = app or app_id

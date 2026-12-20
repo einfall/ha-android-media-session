@@ -1,3 +1,10 @@
+## 2.4.0
+
+- Launch installed apps by tapping a tile below the directional pad on the TV's media player or on the optional dashboard remote. The current app is highlighted. Apps without a bundled icon show initials.
+- Discover TV and standard launcher entries per device. Prefer the TV interface when an app offers both. Older devices can fall back to installed packages in the catalogue.
+- Identify the Fire TV launcher and its logo, plus Fire OS variants of YouTube, Prime Video and Apple TV. The Fire TV update screen has its own label.
+- To update the optional dashboard card, replace the file and use `/local/wohnzimmer-tv.js?v=2.4.0`.
+
 ## 2.3.0
 
 - Show a local icon for the active Android TV or Google TV app. The App sensor and the media player's `app_icon` attribute follow foreground changes. The 24 bundled logos include Google TV, YouTube, Netflix, Prime Video, iTV and Luma Dock.

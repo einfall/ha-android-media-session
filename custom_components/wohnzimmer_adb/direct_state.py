@@ -45,7 +45,11 @@ INFO_COMMAND = (
     "echo __ATV_ANDROID__; getprop ro.build.version.release; "
     + _NETWORK
     + "; echo __ATV_PACKAGES__; pm list packages 2>/dev/null | grep -E '^package:[a-zA-Z0-9_.]{3,255}$' "
-    "| head -n 2048"
+    "| head -n 2048; "
+    "for c in LEANBACK LAUNCHER; do echo __ATV_${c}__; "
+    "case $c in LEANBACK) catname=LEANBACK_LAUNCHER;; *) catname=LAUNCHER;; esac; "
+    "cmd package query-activities --components --user current -a android.intent.action.MAIN "
+    "-c android.intent.category.$catname 2>/dev/null | cut -c 1-512 | head -n 512; done"
 )
 
 _HEADER = re.compile(r"__ATV_([A-Z]+)__")
@@ -198,10 +202,22 @@ def parse_info(text: str | bytes | None) -> dict:
         m[1] for line in sections.get("PACKAGES", [])
         if len(line) <= 263 and (m := re.fullmatch(rf"package:({_PACKAGE})", line))
     }
-    return {
+    info = {
         "manufacturer": prop("MANUFACTURER"),
         "model": prop("MODEL"),
         "android_version": prop("ANDROID"),
         "network": _network(sections.get("NETWORK", [])),
         "packages": tuple(sorted(packages)),
     }
+    # Store only validated package IDs and fixed categories, never activity
+    # strings from a device. Prefer the television UI if both are exported.
+    launchers = {}
+    for section, category in (("LAUNCHER", "LAUNCHER"), ("LEANBACK", "LEANBACK_LAUNCHER")):
+        for line in sections.get(section, []):
+            match = re.fullmatch(rf"({_PACKAGE})/[A-Za-z0-9_.$]+", line)
+            if match and match[1] in packages:
+                launchers[match[1]] = category
+    if launchers or all("No activities found" in sections.get(key, [])
+                        for key in ("LAUNCHER", "LEANBACK")):
+        info["launchers"] = launchers
+    return info

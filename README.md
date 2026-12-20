@@ -37,15 +37,21 @@ On the TV's device page, open the **media player** under **Controls**. Version 2
 
 The integration registers the local JavaScript module automatically. No dashboard card is required. The extra buttons use `custom_ui_more_info`, whose support depends on the Home Assistant frontend version.
 
+### Launch installed apps
+
+Tap an app below the directional pad to open it on that TV. A ring marks the active app. Scroll the grid to see more. On the optional dashboard card, configured favourites appear first and **Alle anzeigen** reveals the remaining apps.
+
+The player attribute `launchable_apps` lists the package, display name and local icon for each tile. The integration checks the TV's launcher entries at connection time and every 15 minutes. It prefers the TV interface when both launch modes exist. On older devices without this query, it uses known installed apps. Apps without a matching logo use initials and may have a shortened package name. The diagnostic package sensor can stay disabled.
+
 ### App icons
 
 On Android TV and Google TV, the **App** sensor and the media player show the active app's icon. When a programme image, channel logo or wallpaper is available, the app icon appears next to the app name above the directional pad. Otherwise the player uses the icon as the main image. HDMI keeps its own device artwork.
 
-The integration matches the foreground package against [a local catalogue](custom_components/wohnzimmer_adb/app_logo.py) with 24 icons, including Google TV, YouTube, Netflix, Prime Video, Disney+, iTV and Luma Dock. It makes no extra ADB calls or online requests for icons. The player attribute `app_icon` contains a local path and is omitted on HDMI, in standby and for unknown apps.
+The [local catalogue](custom_components/wohnzimmer_adb/app_logo.py) includes 27 icons, including Fire TV, Google TV, YouTube, Netflix, Prime Video, Disney+, iTV and Luma Dock. The Fire TV home screen appears as **Fire TV**. The player attribute `app_icon` contains a local path and is omitted on HDMI, in standby and for unknown apps. There are no online icon requests.
 
 ### Upgrading
 
-Update the integration, restart Core and reload Home Assistant in your browser or reopen the Companion app. **Direct connections from 2.0, 2.1 and 2.2** keep their selected key and entity IDs.
+Update the integration, restart Core and reload Home Assistant in your browser or reopen the Companion app. **Direct connections from 2.0 through 2.3** keep their selected key and entity IDs.
 
 **Version 1.x and bridged connections from 2.0** require manual reconfiguration. Bridge support ended in version 2.1. The integration does not switch or remove entries automatically.
 
@@ -100,7 +106,7 @@ data:
 
 ### Optional dashboard
 
-The standard Home Assistant controls work immediately. To add the German remote card, copy [wohnzimmer-tv.js](www/wohnzimmer-tv.js) into `/config/www/`. Register `/local/wohnzimmer-tv.js?v=2.3.0` as a JavaScript module in dashboard resources. In a new dashboard, adapt [dashboard.json](dashboard.json) to your entity IDs and app packages. The card is installed separately from the integration. **Mehr** shows the port overview.
+The standard Home Assistant controls work immediately. To add the German remote card, copy [wohnzimmer-tv.js](www/wohnzimmer-tv.js) into `/config/www/`. Register `/local/wohnzimmer-tv.js?v=2.4.0` as a JavaScript module in dashboard resources. In a new dashboard, adapt [dashboard.json](dashboard.json) to your entity IDs and app packages. The card is installed separately from the integration. **Mehr** shows the port overview.
 
 ## Data and limitations
 

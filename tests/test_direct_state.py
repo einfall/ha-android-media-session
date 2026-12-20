@@ -113,6 +113,20 @@ class DirectStateTests(unittest.TestCase):
             "network": "wlan0", "packages": ("com.google.android.tv", "org.droidtv.playtv"),
         })
 
+    def test_query_activities_prefers_tv_and_keeps_only_installed_packages(self):
+        packages = ("__ATV_PACKAGES__\npackage:com.netflix.ninja\npackage:org.example.app\n"
+                    "package:org.example.daemon\npackage:org.example.bad\n")
+        query = ("__ATV_LEANBACK__\ncom.netflix.ninja/.Home\ncom.netflix.ninja/.Home2\n"
+                 "org.example.bad/.Main; id\ncom.missing/.Home\n"
+                 "__ATV_LAUNCHER__\ncom.netflix.ninja/.Main\norg.example.app/org.example.App$Main\n")
+        self.assertEqual(state.parse_info(packages + query)["launchers"], {
+            "com.netflix.ninja": "LEANBACK_LAUNCHER", "org.example.app": "LAUNCHER",
+        })
+        self.assertNotIn("launchers", state.parse_info(
+            packages + "__ATV_LEANBACK__\nUnknown command: query-activities\n"))
+        empty = "__ATV_LEANBACK__\nNo activities found\n__ATV_LAUNCHER__\nNo activities found\n"
+        self.assertEqual(state.parse_info(packages + empty)["launchers"], {})
+
     def test_no_invented_values_from_missing_or_malformed_sections(self):
         for text in (None, b"", "Permission denied", "__ATV_UPTIME__\nNaN"):
             self.assertTrue(all(v is None for v in state.parse_snapshot(text).values()))
@@ -125,6 +139,8 @@ class DirectStateTests(unittest.TestCase):
 
     def test_commands_are_separate_and_fit_older_adb_service_limits(self):
         self.assertNotIn("pm list packages", state.SNAPSHOT_COMMAND)
+        self.assertNotIn("query-activities", state.SNAPSHOT_COMMAND)
+        self.assertIn("query-activities --components", state.INFO_COMMAND)
         self.assertIn("pm list packages", state.INFO_COMMAND)
         for command in (state.SNAPSHOT_COMMAND, state.INFO_COMMAND):
             self.assertLess(len(("shell:" + command).encode()), 1024)
@@ -149,6 +165,12 @@ class DirectStateTests(unittest.TestCase):
         getprop() { echo "Property"; }
         ip() { echo "default via 192.0.2.1 dev eth0 table eth0 src 192.0.2.2"; }
         pm() { echo "package:com.netflix.ninja"; }
+        cmd() {
+            case "$*" in
+                *LEANBACK_LAUNCHER*) echo 'com.netflix.ninja/.Home' ;;
+                *) echo 'No activities found' ;;
+            esac
+        }
         """
 
         def run(script):
@@ -158,6 +180,7 @@ class DirectStateTests(unittest.TestCase):
 
         info = state.parse_info(run(state.INFO_COMMAND))
         self.assertEqual(info["packages"], ("com.netflix.ninja",))
+        self.assertEqual(info["launchers"], {"com.netflix.ninja": "LEANBACK_LAUNCHER"})
         self.assertEqual(info["network"], "eth0")
         for focused, app in (("yes", "com.app.one"), ("no", "com.app.two")):
             data = run(f"state=Awake; focused={focused}; " + state.SNAPSHOT_COMMAND)
