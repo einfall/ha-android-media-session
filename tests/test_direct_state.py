@@ -120,8 +120,13 @@ class DirectStateTests(unittest.TestCase):
                  "org.example.bad/.Main; id\ncom.missing/.Home\n"
                  "__ATV_LAUNCHER__\ncom.netflix.ninja/.Main\norg.example.app/org.example.App$Main\n")
         self.assertEqual(state.parse_info(packages + query)["launchers"], {
-            "com.netflix.ninja": "LEANBACK_LAUNCHER", "org.example.app": "LAUNCHER",
+            "com.netflix.ninja": ("LEANBACK_LAUNCHER", ".Home"),
+            "org.example.app": ("LAUNCHER", "org.example.App$Main"),
         })
+        self.assertNotIn("home_package", state.parse_info(
+            packages + "__ATV_HOME__\nnot.installed/.Activity\norg.example.app/.Bad'"))
+        self.assertEqual(state.parse_info(
+            packages + "__ATV_HOME__\norg.example.app/.Home")["home_package"], "org.example.app")
         self.assertNotIn("launchers", state.parse_info(
             packages + "__ATV_LEANBACK__\nUnknown command: query-activities\n"))
         empty = "__ATV_LEANBACK__\nNo activities found\n__ATV_LAUNCHER__\nNo activities found\n"
@@ -168,6 +173,7 @@ class DirectStateTests(unittest.TestCase):
         cmd() {
             case "$*" in
                 *LEANBACK_LAUNCHER*) echo 'com.netflix.ninja/.Home' ;;
+                *category.HOME*) echo 'com.netflix.ninja/.Home' ;;
                 *) echo 'No activities found' ;;
             esac
         }
@@ -180,7 +186,8 @@ class DirectStateTests(unittest.TestCase):
 
         info = state.parse_info(run(state.INFO_COMMAND))
         self.assertEqual(info["packages"], ("com.netflix.ninja",))
-        self.assertEqual(info["launchers"], {"com.netflix.ninja": "LEANBACK_LAUNCHER"})
+        self.assertEqual(info["launchers"], {"com.netflix.ninja": ("LEANBACK_LAUNCHER", ".Home")})
+        self.assertEqual(info["home_package"], "com.netflix.ninja")
         self.assertEqual(info["network"], "eth0")
         for focused, app in (("yes", "com.app.one"), ("no", "com.app.two")):
             data = run(f"state=Awake; focused={focused}; " + state.SNAPSHOT_COMMAND)

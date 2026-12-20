@@ -1,3 +1,8 @@
+## 2.4.1
+
+- Start the activity advertised by each installed app. The default launcher tile now sends Home.
+- Add 16 local icons, including ARTE, ARD, ZDF, Joyn, VLC and Amazon Music. Recognize waipu.tv on Fire TV and hide known setup and registration activities from the app grid.
+
 ## 2.4.0
 
 - Launch installed apps by tapping a tile below the directional pad on the TV's media player or on the optional dashboard remote. The current app is highlighted. Apps without a bundled icon show initials.

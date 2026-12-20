@@ -1,6 +1,6 @@
-# Android TV and Google TV app icons
+# Android TV, Google TV and Fire TV app icons
 
-The integration includes app identification artwork from Dashboard Icons, Simple Icons, Pictogrammers, Luma Dock and iTV. For sources, modifications and licenses, see [app icon notices](custom_components/wohnzimmer_adb/APP_ICON_NOTICES.txt).
+The integration includes app identification artwork from Dashboard Icons, Simple Icons, Lawnicons, Custom Brand Icons, Pictogrammers, Luma Dock and iTV. For sources, modifications and licenses, see [app icon notices](custom_components/wohnzimmer_adb/APP_ICON_NOTICES.txt).
 
 # PlayStation device identification
 

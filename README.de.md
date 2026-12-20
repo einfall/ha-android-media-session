@@ -45,7 +45,7 @@ Die Integration fragt beim Verbindungsaufbau und danach alle 15 Minuten ab, welc
 
 Auf Android TV und Google TV zeigt der Sensor **App** das Logo der aktiven App. Bei laufender Sendung oder aktivem Hintergrund steht es neben dem App-Namen über dem Steuerkreuz. Das große Bild bleibt erhalten. Fehlt ein Cover, zeigt der Mediaplayer dort das App-Logo. Bei HDMI hat das Bild des angeschlossenen Geräts Vorrang.
 
-Der [lokale Katalog](custom_components/wohnzimmer_adb/app_logo.py) enthält 27 Symbole, darunter Fire TV, Google TV, YouTube, Netflix, Prime Video, Disney+, iTV und Luma Dock. Die Startseite von Amazon erscheint als **Fire TV** mit Logo. Das Attribut `app_icon` des Mediaplayers liefert den lokalen Pfad. Bei HDMI, im Standby und für unbekannte Apps entfällt das Attribut. Die Logos benötigen keinen Internetzugriff.
+Der [lokale Katalog](custom_components/wohnzimmer_adb/app_logo.py) enthält 43 Symbole, darunter Fire TV, Google TV, YouTube, Netflix, Prime Video, Disney+, iTV und Luma Dock. Die Startseite von Amazon erscheint als **Fire TV** mit Logo. Das Attribut `app_icon` des Mediaplayers liefert den lokalen Pfad. Bei HDMI, im Standby und für unbekannte Apps entfällt das Attribut. Die Logos benötigen keinen Internetzugriff.
 
 ### Umstieg
 

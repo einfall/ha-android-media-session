@@ -50,10 +50,14 @@ INFO_COMMAND = (
     "case $c in LEANBACK) catname=LEANBACK_LAUNCHER;; *) catname=LAUNCHER;; esac; "
     "cmd package query-activities --components --user current -a android.intent.action.MAIN "
     "-c android.intent.category.$catname 2>/dev/null | cut -c 1-512 | head -n 512; done"
+    "; echo __ATV_HOME__; cmd package resolve-activity --brief --user current "
+    "-a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null "
+    "| cut -c 1-512 | head -n 8"
 )
 
 _HEADER = re.compile(r"__ATV_([A-Z]+)__")
 _PACKAGE = r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+"
+_LAUNCH_COMPONENT = re.compile(rf"({_PACKAGE})/(\.?[A-Za-z_$][A-Za-z0-9_$.]*)")
 _COMPONENT = re.compile(rf"(?:^|[\s{{=:])({_PACKAGE})/")
 _FOCUS_FIELDS = (
     "mFocusedApp", "topResumedActivity", "mResumedActivity", "ResumedActivity",
@@ -209,14 +213,19 @@ def parse_info(text: str | bytes | None) -> dict:
         "network": _network(sections.get("NETWORK", [])),
         "packages": tuple(sorted(packages)),
     }
-    # Store only validated package IDs and fixed categories, never activity
-    # strings from a device. Prefer the television UI if both are exported.
+    # Keep the first advertised activity, preferring the television interface.
+    # Components are internal to this connection. The UI only sends package IDs.
     launchers = {}
-    for section, category in (("LAUNCHER", "LAUNCHER"), ("LEANBACK", "LEANBACK_LAUNCHER")):
+    for section, category in (("LEANBACK", "LEANBACK_LAUNCHER"), ("LAUNCHER", "LAUNCHER")):
         for line in sections.get(section, []):
-            match = re.fullmatch(rf"({_PACKAGE})/[A-Za-z0-9_.$]+", line)
+            match = _LAUNCH_COMPONENT.fullmatch(line)
             if match and match[1] in packages:
-                launchers[match[1]] = category
+                launchers.setdefault(match[1], (category, match[2]))
+    for line in sections.get("HOME", []):
+        match = _LAUNCH_COMPONENT.fullmatch(line)
+        if match and match[1] in packages:
+            info["home_package"] = match[1]
+            break
     if launchers or all("No activities found" in sections.get(key, [])
                         for key in ("LAUNCHER", "LEANBACK")):
         info["launchers"] = launchers

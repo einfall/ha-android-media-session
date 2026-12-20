@@ -142,10 +142,17 @@ class DirectTV:
         package = next((p for p, label in APPS.items() if label == name and p in packages), name)
         if not _PACKAGE.fullmatch(package) or package not in packages:
             raise ServiceValidationError("Unbekannte oder nicht installierte App.")
-        category = self.info.get("launchers", {}).get(package)
-        if category in ("LEANBACK_LAUNCHER", "LAUNCHER"):
-            await self._send(f"am start --user current -a android.intent.action.MAIN "
-                             f"-c android.intent.category.{category} -p {package}")
+        if package == self.info.get("home_package"):
+            await self.key(3)
+            return
+        category, activity = self.info.get("launchers", {}).get(package, (None, None))
+        if category in ("LEANBACK_LAUNCHER", "LAUNCHER") and re.fullmatch(
+            r"\.?[A-Za-z_$][A-Za-z0-9_$.]*", activity or ""
+        ):
+            # Some TV launchers don't resolve implicit intents. Quote nested
+            # activity classes so a literal dollar sign survives the shell.
+            await self._send("am start --user current -a android.intent.action.MAIN "
+                             f"-c android.intent.category.{category} -n '{package}/{activity}'")
             return
         if package == "com.amazon.tv.launcher":
             await self.key(3)

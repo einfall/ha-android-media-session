@@ -41,13 +41,73 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Fire TV
--------
+Simple Icons
+------------
 
 app_icons/fire-tv.png uses the Amazon Fire TV wordmark from Simple Icons
 14.0.0, rendered in #FC4C02 on a white square. The logo belongs to Amazon.
-https://github.com/simple-icons/simple-icons/blob/14.0.0/icons/amazonfiretv.svg
+The other listed SVGs were scaled and rendered in white or colour on
+square backgrounds. The corresponding PNG files use these source glyphs.
+
+fire-tv.png        amazonfiretv.svg
+airplay.png        airplayvideo.svg
+amazon-music.png   amazonmusic.svg
+alexa.png          amazonalexa.svg
+vlc.png            vlcmediaplayer.svg
+zdf.png            zdf.svg
+sky.png            sky.svg
+rakuten.png        rakuten.svg
+
+https://github.com/simple-icons/simple-icons/tree/14.0.0/icons
 https://github.com/simple-icons/simple-icons/blob/14.0.0/LICENSE.md (CC0 1.0)
+
+Lawnicons
+---------
+
+The following icons from Lawnicons contributors were scaled and rendered
+in white or colour on square backgrounds. The Apache 2.0 text appears below.
+
+appstore.png       amazon_appstore.svg
+amazon-photos.png  amazon_photos.svg
+downloader.png     downloader.svg
+ard.png            ard_mediathek.svg
+joyn.png           joyn.svg
+play-games.png     google_play_games.svg
+fx.png             fx_file_explorer.svg
+tivimate.png       tivimate.svg
+
+https://github.com/lawnchairlauncher/lawnicons/tree/663de7a387b6d0cc593555c9656942d756b766a1/svgs
+https://github.com/lawnchairlauncher/lawnicons/blob/663de7a387b6d0cc593555c9656942d756b766a1/LICENSE
+
+ARTE
+----
+
+app_icons/arte.png uses the ARTE wordmark from Custom Brand Icons,
+rescaled and recoloured on a square background.
+https://github.com/elax46/custom-brand-icons/blob/7c68a5749dc206ed8b27d798240afa5ddae3c297/icon-svg/arte.svg
+https://github.com/elax46/custom-brand-icons/blob/7c68a5749dc206ed8b27d798240afa5ddae3c297/LICENSE
+
+MIT License
+
+Copyright (c) 2026
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 Live TV and Settings
 --------------------

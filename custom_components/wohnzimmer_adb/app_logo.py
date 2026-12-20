@@ -10,6 +10,26 @@ ICON_PATH = f"/{DOMAIN}/app-icons-v1"
 # a device as a path. Phone and TV variants can have different package names.
 ICONS = {
     "com.amazon.tv.launcher": "fire-tv",
+    "com.apple.airplay.amazon.airplay": "airplay",
+    "com.amazon.bueller.music": "amazon-music",
+    "com.amazon.bueller.photos": "amazon-photos",
+    "com.amazon.venezia": "appstore",
+    "com.amazon.hedwig": "live-tv",
+    "com.amazon.tv.quicksettings.ui": "settings",
+    "org.droidtv.amazonalexa": "alexa",
+    "com.tcl.smartalexa": "alexa",
+    "org.videolan.vlc": "vlc",
+    "com.esaba.downloader": "downloader",
+    "de.swr.avp.ard.tv": "ard",
+    "com.zdf.android.mediathek": "zdf",
+    "de.prosiebensat1digital.seventv": "joyn",
+    "com.google.android.play.games": "play-games",
+    "nextapp.fx": "fx",
+    "ar.tvplayer.tv": "tivimate",
+    "tv.wuaki.apptv": "rakuten",
+    "de.sky.online": "sky",
+    "tv.arte.plus7": "arte",
+    "de.exaring.waipu.firetv.live": "waipu-tv",
     "com.amazon.tv.forcedotaupdater.v2": "fire-tv",
     "com.amazon.firetv.youtube": "youtube",
     "com.amazon.firetv.youtube.kids": "youtube-kids",
@@ -59,6 +79,23 @@ ICONS = {
 
 # Additional display names do not change the set of launchable sources.
 LABELS = {
+    "airplay": "AirPlay",
+    "amazon-music": "Amazon Music",
+    "amazon-photos": "Amazon Photos",
+    "alexa": "Alexa",
+    "vlc": "VLC",
+    "downloader": "Downloader",
+    "ard": "ARD Mediathek",
+    "zdf": "ZDF",
+    "joyn": "Joyn",
+    "play-games": "Play Spiele",
+    "fx": "FX Explorer",
+    "rakuten": "Rakuten TV",
+    "sky": "WOW",
+    "arte": "ARTE",
+    "waipu-tv": "waipu.tv",
+    "settings": "Einstellungen",
+    "live-tv": "Live-TV",
     "fire-tv": "Fire TV",
     "google-tv": "Google TV",
     "chromecast": "Google Cast",
@@ -81,11 +118,45 @@ LABELS = {
 
 _DISPLAY_ONLY = {"com.amazon.tv.forcedotaupdater.v2": "Fire TV · Systemupdate"}
 
+# These setup, registration and maintenance activities also advertise a
+# launcher entry. Exclude only specific packages, never all system apps.
+_HIDDEN = {
+    "org.droidtv.devicesetup", "org.droidtv.nettvregistration",
+    "com.tcl.exhibit", "com.tcl.partnercustomizer",
+    "com.amazon.spiderpork", "com.amazon.tahoe", "com.vewd.core.opapp",
+}
+
+_PACKAGE_LABELS = {
+    "com.amazon.hedwig": "Fire TV Channels",
+    "com.amazon.tv.quicksettings.ui": "Schnelleinstellungen",
+    "com.amazon.cloud9": "Silk Browser",
+    "com.amazon.gamehub": "Amazon Games",
+    "com.amazon.tv.localgallery": "Galerie",
+    "com.amazon.minitv.android.app": "Amazon miniTV",
+    "com.amazon.ftv.profilepicker": "Profile",
+    "com.amazon.ftv.screensaver": "Bildschirmschoner",
+    "com.android.documentsui": "Dateien",
+    "com.android.providers.downloads.ui": "Downloads",
+    "org.droidtv.astrahdplus": "HD+",
+    "org.droidtv.contentexplorer": "Medien",
+    "org.droidtv.channels": "Sender",
+    "com.vewd.core.browserui": "Vewd Browser",
+    "com.flexvideobrowser.flex_video_browser": "Flex Video Browser",
+    "com.phorus.playfi.tv": "Play-Fi",
+    "com.tcl.dashboard": "TCL Dashboard",
+    "com.tcl.ui_mediaCenter": "Mediacenter",
+    "com.tcl.ocean.instructions": "Anleitung",
+    "com.tcl.usercenter": "TCL Konto",
+    "com.tcl.messagebox": "Nachrichten",
+    "com.tcl.magiconnectfree": "MagiConnect",
+    "com.a424appslab.customchannels": "Custom Channels",
+}
+
 
 def display_name(package):
     """Keep the launcher, Amazon's update screen and Prime Video distinct."""
     return (_DISPLAY_ONLY.get(package) or APPS.get(package)
-            or LABELS.get(ICONS.get(package)))
+            or _PACKAGE_LABELS.get(package) or LABELS.get(ICONS.get(package)))
 
 
 def package_icon(package):
@@ -123,7 +194,7 @@ def launchable_apps(info):
     else:
         candidates = installed.intersection(launchers)
     tiles = []
-    for package in sorted(candidates - _DISPLAY_ONLY.keys()):
+    for package in sorted(candidates - _DISPLAY_ONLY.keys() - _HIDDEN):
         tiles.append({
             "package": package,
             "name": display_name(package) or _short_name(package),

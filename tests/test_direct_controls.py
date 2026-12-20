@@ -105,7 +105,7 @@ class DirectControls(unittest.IsolatedAsyncioTestCase):
     async def test_app_tiles_open_the_advertised_tv_and_standard_activities(self):
         info = (_INFO + "package:com.example.demoPlayer\npackage:com.hidden.service\n"
                 "__ATV_LEANBACK__\ncom.netflix.ninja/.Home\n"
-                "__ATV_LAUNCHER__\ncom.example.demoPlayer/.Main\n")
+                "__ATV_LAUNCHER__\ncom.example.demoPlayer/.Main$TV\n")
         await self.poll(_ACTIVE, info, _SESSION)
         attrs = self.player.extra_state_attributes
         self.assertIn("launchable_apps", self.player._unrecorded_attributes)
@@ -115,14 +115,27 @@ class DirectControls(unittest.IsolatedAsyncioTestCase):
             {"package": "com.example.demoPlayer", "name": "Demo Player", "icon": None},
         ])
         self.assertEqual(self.shell.await_count, 3)
-        for app, category in zip(attrs["launchable_apps"], ("LEANBACK_LAUNCHER", "LAUNCHER")):
+        for app, category, activity in zip(
+            attrs["launchable_apps"], ("LEANBACK_LAUNCHER", "LAUNCHER"), (".Home", ".Main$TV")
+        ):
             await self.player.async_select_source(app["package"])
             self.shell.assert_awaited_with("am start --user current -a android.intent.action.MAIN "
-                                           f"-c android.intent.category.{category} -p {app['package']}")
+                                           f"-c android.intent.category.{category} "
+                                           f"-n '{app['package']}/{activity}'")
         self.shell.return_value = "Error: Activity not started, unable to resolve Intent"
         with self.assertRaises(RuntimeError):
             await self.player.async_select_source("com.netflix.ninja")
         self.hass.services.async_call.assert_not_called()
+
+    async def test_default_home_and_setup_services(self):
+        info = (_INFO + "package:com.gathin.tvhome\npackage:org.droidtv.devicesetup\n"
+                "__ATV_LEANBACK__\ncom.gathin.tvhome/.Main\norg.droidtv.devicesetup/.Start\n"
+                "__ATV_HOME__\ncom.gathin.tvhome/.Main\n")
+        await self.poll(_ACTIVE, info, "")
+        tiles = self.player.extra_state_attributes["launchable_apps"]
+        self.assertEqual([app["name"] for app in tiles], ["Luma Dock"])
+        await self.player.async_select_source("com.gathin.tvhome")
+        self.shell.assert_awaited_with("input keyevent 3")
 
     async def test_fire_tv_home_and_legacy_package_fallback(self):
         info = (_INFO + "package:com.amazon.tv.launcher\npackage:com.amazon.firetv.youtube\n"
