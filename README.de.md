@@ -4,20 +4,12 @@ Die Integration zeigt die laufende App, den Medientitel und den aktiven HDMI-Ein
 
 Die Integration verbindet sich per ADB direkt mit jedem Fernseher und legt einen eigenen Mediaplayer und eine Fernbedienung an. Du brauchst keine weitere TV-Integration.
 
-[Einrichtung](#einrichtung) · [Umstieg](#umstieg)
+[Einrichtung](#einrichtung) · [Umstieg](#umstieg) · [HDMI-Geräte](#geräte-und-ton-über-hdmi-cec) · [Dashboard-Karte](#bilder-und-fernbedienung)
 
 <p align="center">
-  <a href="https://github.com/einfall/ha-android-media-session/blob/main/docs/android-tv-device.png">
-    <img src="https://raw.githubusercontent.com/einfall/ha-android-media-session/main/docs/android-tv-device.png" width="900" alt="Geräteseite in Home Assistant mit TV-Steuerung, HDMI-Sensoren und Aktivitätsverlauf">
-  </a><br>
-  <em>Die PlayStation 5 ist an HDMI 1 aktiv. Der Ton läuft über die Sonos Arc an HDMI 2.</em>
-</p>
-
-<p align="center">
-  <a href="https://github.com/einfall/ha-android-media-session/blob/main/docs/android-tv-remote.png">
-    <img src="https://raw.githubusercontent.com/einfall/ha-android-media-session/main/docs/android-tv-remote.png" width="360" alt="Android-TV-Fernbedienung mit Steuerkreuz, Lautstärkeregler, App-Tasten und Eingangswahl">
-  </a><br>
-  <em>Beispielansicht der optionalen Fernbedienung mit PlayStation 5 an HDMI 1 und Ton über Sonos Arc.</em>
+  <a href="https://github.com/einfall/ha-android-media-session/blob/main/docs/android-tv-player.png"><img src="https://raw.githubusercontent.com/einfall/ha-android-media-session/main/docs/android-tv-player.png" width="380" alt="Netflix im Mediaplayer mit Steuerkreuz, Lautstärketasten und zehn App-Kacheln"></a>
+  <a href="https://github.com/einfall/ha-android-media-session/blob/main/docs/android-tv-activities.png"><img src="https://raw.githubusercontent.com/einfall/ha-android-media-session/main/docs/android-tv-activities.png" width="380" alt="Geöffnete Liste „Aktuelle Aktivität“ mit App-Logos und ausgewähltem Luma Dock"></a><br>
+  <em>Beispielansichten für Version 2.4.3. Starte Apps unter dem Steuerkreuz oder über „Aktuelle Aktivität“.</em>
 </p>
 
 ## Einrichtung
@@ -83,6 +75,13 @@ Bei erkannter Konsole zeigt der Player etwa **PlayStation 5** als Titel und **HD
 
 Jeder gemeldete Eingang erhält einen eigenen Sensor. Dessen Attribut `active` zeigt, ob der Anschluss gerade ausgewählt ist. `power` ist der letzte vom Gerät gemeldete CEC-Zustand. Eine eingeschaltete Konsole kann auch im Hintergrund weiterlaufen. CEC-Meldungen können verzögert sein. Ein Anschluss ohne CEC-Meldung kann belegt sein. `arc_established` beschreibt die gemeldete ARC-Verbindung. `earc_enabled` zeigt nur die Einstellung.
 
+<p align="center">
+  <a href="https://github.com/einfall/ha-android-media-session/blob/main/docs/android-tv-device.png">
+    <img src="https://raw.githubusercontent.com/einfall/ha-android-media-session/main/docs/android-tv-device.png" width="900" alt="Geräteseite in Home Assistant mit TV-Steuerung, HDMI-Sensoren und Aktivitätsverlauf">
+  </a><br>
+  <em>Die PlayStation 5 ist an HDMI 1 aktiv. Der Ton läuft über die Sonos Arc an HDMI 2.</em>
+</p>
+
 Beispiel für einen Grundriss mit einem Gerät namens „Android TV Plus“ und einer Konsole an HDMI 1. Passe die Entitäts-ID an dein Gerät an.
 
 ```jinja
@@ -96,5 +95,11 @@ Beispiel für einen Grundriss mit einem Gerät namens „Android TV Plus“ und 
 Das Senderlogo, Cover und Sendungsbild erfordern einen kompatiblen Bildexport der abgespielten App. Bei Luma Dock kann **Sendungsbild oder Hintergrund** das Vorschaubild anzeigen, auch wenn die Sitzung `none` meldet. Bei fehlenden Bildern bleibt die jeweilige Entität nicht verfügbar. Dieses Repository enthält ausschließlich die Home-Assistant-Integration, Tests und die optionale Karte.
 
 Das Logo einer erkannten PlayStation ist in der Integration enthalten. Für die Zusatzkarte kopiere [wohnzimmer-tv.js](www/wohnzimmer-tv.js) nach `/config/www/`. Registriere `/local/wohnzimmer-tv.js?v=2.4.0` als JavaScript-Modul. Verwende [dashboard.json](dashboard.json) in einem neuen Dashboard und passe die beiden Entitäten und die App-Pakete an. Die Karte wird separat installiert.
+
+<p align="center">
+  <a href="https://github.com/einfall/ha-android-media-session/blob/main/docs/android-tv-remote.png"><img src="https://raw.githubusercontent.com/einfall/ha-android-media-session/main/docs/android-tv-remote.png?v=2.4.3" width="360" alt="PlayStation 5 an HDMI 1, Ton über Sonos Arc und sechs App-Favoriten"></a>
+  <a href="https://github.com/einfall/ha-android-media-session/blob/main/docs/android-tv-fire-tv.png"><img src="https://raw.githubusercontent.com/einfall/ha-android-media-session/main/docs/android-tv-fire-tv.png" width="360" alt="Fire TV mit markierter Startseite und zwölf App-Kacheln"></a><br>
+  <em>Die optionale Dashboard-Karte mit Beispieldaten für PlayStation 5 und Fire TV. „Alle anzeigen“ öffnet die vollständige App-Liste.</em>
+</p>
 
 Home Assistant kann App-Namen und Titel im Verlauf speichern. Entferne persönliche Daten, Tokens, Netzwerkadressen und Stream-URLs aus Fehlerberichten.

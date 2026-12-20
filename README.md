@@ -6,20 +6,12 @@ See what is playing on an Android TV or Google TV, which app is open and which H
 
 The integration connects directly to each TV over ADB and creates its own media player and remote. No other TV integration is required.
 
-[Setup](#setup) · [Upgrading](#upgrading)
+[Setup](#setup) · [Upgrading](#upgrading) · [HDMI devices](#hdmi-devices-and-audio) · [Dashboard card](#optional-dashboard)
 
 <p align="center">
-  <a href="https://github.com/einfall/ha-android-media-session/blob/main/docs/android-tv-device.png">
-    <img src="https://raw.githubusercontent.com/einfall/ha-android-media-session/main/docs/android-tv-device.png" width="900" alt="Home Assistant device page with TV controls, HDMI sensors and an activity log">
-  </a><br>
-  <em>The PlayStation 5 is active on HDMI 1. Audio goes to the Sonos Arc on HDMI 2.</em>
-</p>
-
-<p align="center">
-  <a href="https://github.com/einfall/ha-android-media-session/blob/main/docs/android-tv-remote.png">
-    <img src="https://raw.githubusercontent.com/einfall/ha-android-media-session/main/docs/android-tv-remote.png" width="360" alt="Remote card with navigation, volume controls, app shortcuts and an input selector">
-  </a><br>
-  <em>The optional remote card shown with sample data for a PlayStation 5 on HDMI 1 and a Sonos Arc.</em>
+  <a href="https://github.com/einfall/ha-android-media-session/blob/main/docs/android-tv-player.png"><img src="https://raw.githubusercontent.com/einfall/ha-android-media-session/main/docs/android-tv-player.png" width="380" alt="Netflix in the media player with a directional pad, volume buttons and ten app shortcuts"></a>
+  <a href="https://github.com/einfall/ha-android-media-session/blob/main/docs/android-tv-activities.png"><img src="https://raw.githubusercontent.com/einfall/ha-android-media-session/main/docs/android-tv-activities.png" width="380" alt="Current activity menu with app logos and Luma Dock selected"></a><br>
+  <em>Sample views for version 2.4.3. Launch apps below the directional pad or from the Current activity menu.</em>
 </p>
 
 ## Setup
@@ -92,6 +84,13 @@ The player shows the device name as the title and the input as its second line. 
 
 The input selected on the TV and the power reported by a device are independent. For a floor plan, check the port sensor's `active` flag together with its `power` attribute. Power values are `on`, `standby`, `turning_on`, `turning_off` and `unknown`. CEC reports can lag behind a device change. A port without a CEC device can still have a cable or an active video signal. The PlayStation image is a local identification icon, not game artwork.
 
+<p align="center">
+  <a href="https://github.com/einfall/ha-android-media-session/blob/main/docs/android-tv-device.png">
+    <img src="https://raw.githubusercontent.com/einfall/ha-android-media-session/main/docs/android-tv-device.png" width="900" alt="Home Assistant device page with TV controls, HDMI sensors and an activity log">
+  </a><br>
+  <em>The PlayStation 5 is active on HDMI 1. Audio goes to the Sonos Arc on HDMI 2.</em>
+</p>
+
 ### Remote example
 
 Use `media_player.select_source` with an app label or package ID to launch it. A leading `!` explicitly stops a supported installed streaming app, for example `!com.netflix.ninja`. For reported HDMI 1–4 inputs without a matching manufacturer source, the integration sends the corresponding HDMI key. Some TVs ignore these keys.
@@ -113,6 +112,12 @@ data:
 ### Optional dashboard
 
 The standard Home Assistant controls work immediately. To add the German remote card, copy [wohnzimmer-tv.js](www/wohnzimmer-tv.js) into `/config/www/`. Register `/local/wohnzimmer-tv.js?v=2.4.0` as a JavaScript module in dashboard resources. In a new dashboard, adapt [dashboard.json](dashboard.json) to your entity IDs and app packages. The card is installed separately from the integration. **Mehr** shows the port overview.
+
+<p align="center">
+  <a href="https://github.com/einfall/ha-android-media-session/blob/main/docs/android-tv-remote.png"><img src="https://raw.githubusercontent.com/einfall/ha-android-media-session/main/docs/android-tv-remote.png?v=2.4.3" width="360" alt="PlayStation 5 on HDMI 1 with Sonos Arc audio and six favourite apps"></a>
+  <a href="https://github.com/einfall/ha-android-media-session/blob/main/docs/android-tv-fire-tv.png"><img src="https://raw.githubusercontent.com/einfall/ha-android-media-session/main/docs/android-tv-fire-tv.png" width="360" alt="Fire TV with the launcher highlighted and twelve app shortcuts"></a><br>
+  <em>The optional dashboard card with sample data for PlayStation 5 and Fire TV. Tap “Alle anzeigen” to see all apps.</em>
+</p>
 
 ## Data and limitations
 
