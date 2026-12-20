@@ -1,3 +1,7 @@
+# Android TV and Google TV app icons
+
+The integration includes app identification artwork from Dashboard Icons, Luma Dock and iTV. For sources, modifications and licenses, see [app icon notices](custom_components/wohnzimmer_adb/APP_ICON_NOTICES.txt).
+
 # PlayStation device identification
 
 The [PlayStation Network icon](https://github.com/home-assistant/brands/blob/master/core_integrations/playstation_network/icon.png) comes from Home Assistant Brands. The PlayStation name and logo belong to Sony Interactive Entertainment. This asset is used solely to identify a connected device. It is excluded from the software's MIT license. No affiliation or endorsement is implied.

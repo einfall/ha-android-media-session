@@ -35,9 +35,15 @@ Optional kannst du den TV-Medienplayer des Herstellers für die Eingangswahl und
 
 Die Integration registriert das lokale JavaScript-Modul automatisch. Du brauchst dafür keine zusätzliche Dashboard-Karte. Ob die Tasten angezeigt werden, hängt davon ab, ob deine Home-Assistant-Oberfläche `custom_ui_more_info` unterstützt.
 
+### App-Symbole
+
+Auf Android TV und Google TV zeigt der Sensor **App** das Logo der aktiven App. Bei laufender Sendung oder aktivem Hintergrund steht es neben dem App-Namen über dem Steuerkreuz. Das große Bild bleibt erhalten. Fehlt ein Cover, zeigt der Mediaplayer dort das App-Logo. Bei HDMI hat das Bild des angeschlossenen Geräts Vorrang.
+
+Die Integration ordnet die Paketkennung der aktiven App einem [lokalen Katalog](custom_components/wohnzimmer_adb/app_logo.py) mit 24 Symbolen zu. Dazu gehören Google TV, YouTube, Netflix, Prime Video, Disney+, iTV und Luma Dock. Für die Symbole sind keine zusätzlichen ADB-Abfragen oder Internetzugriffe nötig. Das Attribut `app_icon` des Mediaplayers liefert den lokalen Pfad. Bei HDMI, im Standby und für unbekannte Apps entfällt das Attribut.
+
 ### Umstieg
 
-Aktualisiere die Integration und starte Core neu. Lade danach Home Assistant im Browser neu oder öffne die Companion App erneut. **Direkte Verbindungen aus den Versionen 2.0 und 2.1** behalten ihren gewählten Schlüssel und ihre Entitäts-IDs.
+Aktualisiere die Integration und starte Core neu. Lade danach Home Assistant im Browser neu oder öffne die Companion App erneut. **Direkte Verbindungen aus den Versionen 2.0, 2.1 und 2.2** behalten ihren gewählten Schlüssel und ihre Entitäts-IDs.
 
 **Einträge aus Version 1.x und Verbindungen über die ADB-Integration aus Version 2.0** musst du manuell umstellen. Seit Version 2.1 unterstützt die Integration ausschließlich direkte Verbindungen. Sie stellt keine Einträge automatisch um und löscht sie auch nicht.
 
@@ -77,6 +83,6 @@ Beispiel für einen Grundriss mit einem Gerät namens „Android TV Plus“ und 
 
 Das Senderlogo, Cover und Sendungsbild erfordern einen kompatiblen Bildexport der abgespielten App. Bei Luma Dock kann **Sendungsbild oder Hintergrund** das Vorschaubild anzeigen, auch wenn die Sitzung `none` meldet. Bei fehlenden Bildern bleibt die jeweilige Entität nicht verfügbar. Dieses Repository enthält ausschließlich die Home-Assistant-Integration, Tests und die optionale Karte.
 
-Das Logo einer erkannten PlayStation ist in der Integration enthalten. Für die Zusatzkarte kopiere [wohnzimmer-tv.js](www/wohnzimmer-tv.js) nach `/config/www/`. Registriere `/local/wohnzimmer-tv.js?v=1.3.0` als JavaScript-Modul. Verwende [dashboard.json](dashboard.json) in einem neuen Dashboard und passe die beiden Entitäten und die App-Pakete an. Die Karte wird separat installiert.
+Das Logo einer erkannten PlayStation ist in der Integration enthalten. Für die Zusatzkarte kopiere [wohnzimmer-tv.js](www/wohnzimmer-tv.js) nach `/config/www/`. Registriere `/local/wohnzimmer-tv.js?v=2.3.0` als JavaScript-Modul. Verwende [dashboard.json](dashboard.json) in einem neuen Dashboard und passe die beiden Entitäten und die App-Pakete an. Die Karte wird separat installiert.
 
 Home Assistant kann App-Namen und Titel im Verlauf speichern. Entferne persönliche Daten, Tokens, Netzwerkadressen und Stream-URLs aus Fehlerberichten.

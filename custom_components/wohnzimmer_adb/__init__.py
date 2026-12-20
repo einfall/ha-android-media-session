@@ -10,6 +10,7 @@ from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.loader import async_get_integration
 
+from .app_logo import ICON_PATH
 from .const import DATA_MORE_INFO, DOMAIN
 from .coordinator import TVCoordinator
 
@@ -27,7 +28,10 @@ async def async_setup(hass, config):
     url = f"/{DOMAIN}/remote-{version}.js"
     path = Path(__file__).with_name("remote.js")
     try:
-        await hass.http.async_register_static_paths([StaticPathConfig(url, str(path), True)])
+        await hass.http.async_register_static_paths([
+            StaticPathConfig(url, str(path), True),
+            StaticPathConfig(ICON_PATH, str(path.with_name("app_icons")), True),
+        ])
         add_extra_js_url(hass, url)
     except (OSError, RuntimeError, ValueError):
         _LOGGER.exception("Cannot load the TV remote UI, keeping the default player dialog")

@@ -1,3 +1,9 @@
+## 2.3.0
+
+- Show a local icon for the active Android TV or Google TV app. The App sensor and the media player's `app_icon` attribute follow foreground changes. The 24 bundled logos include Google TV, YouTube, Netflix, Prime Video, iTV and Luma Dock.
+- Keep programme artwork and wallpaper previews. When an app has no cover, use its icon as the media player image. Clear the app icon on HDMI and in standby.
+- Update the optional dashboard card to show the icon beside the title. Replace the card file and change its resource URL to `/local/wohnzimmer-tv.js?v=2.3.0` if you use it.
+
 ## 2.2.0
 
 - Open the TV's media player in Home Assistant to use the directional pad, OK, Back, Home, Menu, volume and mute alongside the existing controls. The integration loads the remote automatically on frontends that support `custom_ui_more_info`.

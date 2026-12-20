@@ -56,6 +56,8 @@
     #artwork[data-mode=channel_logo] {height:95px; padding:11px; background:radial-gradient(ellipse at center,#3c5269,#102034)}
     #artwork[data-mode=hdmi_logo] {height:104px; padding:13px; background:radial-gradient(ellipse at center,#294b61,#0a1929)}
     #artwork[data-mode=poster] {height:212px; background:linear-gradient(90deg,#12293b,#081620,#12293b)}
+    #appIcon {flex:none; width:44px; height:44px; object-fit:contain; border-radius:11px}
+    .info {flex:1; min-width:0}
     #app {color:var(--aqua); font-size:13px; font-weight:650; flex:1}
     #state,#sub,.meta {color:var(--sub); font-size:12px}
     #title {font-size:19px; line-height:1.25; letter-spacing:-.35px; margin:4px 0 1px; font-weight:650;
@@ -126,8 +128,13 @@
       </header>
       <div class="screen">
         <img id="artwork" alt="Aktuelles Medienbild" hidden>
-        <div class="row"><span id="app" class="cut"></span><span id="state"></span></div>
-        <div id="title"></div><div class="cut" id="sub"></div>
+        <div class="row">
+          <img id="appIcon" alt="" hidden>
+          <div class="info">
+            <div class="row"><span id="app" class="cut"></span><span id="state"></span></div>
+            <div id="title"></div><div class="cut" id="sub"></div>
+          </div>
+        </div>
         <div id="audio" class="row" hidden>${icon("speaker")}<span id="audioText" class="cut"></span></div>
         <div class="row" id="time" hidden><span id="elapsed"></span><div id="bar"><div id="fill"></div></div><span id="duration"></span></div>
       </div>
@@ -180,8 +187,10 @@
       this.keys = [...root.querySelectorAll("[data-key]")];
       this.keys.forEach(b => b.onclick = () => this.send(b.dataset.key));
       const u = this.ui;
-      u.artwork.onload = () => { u.artwork.hidden = !this.artworkPath; };
-      u.artwork.onerror = () => { u.artwork.hidden = true; };
+      for (const img of [u.artwork, u.appIcon]) {
+        img.onload = () => { img.hidden = !img.getAttribute("src"); };
+        img.onerror = () => { img.hidden = true; };
+      }
       u.power.onclick = () => this.call("toggle");
       u.sources.onchange = () => {
         const source = u.sources.value;
@@ -257,6 +266,13 @@
       }
     }
 
+    showImage(img, path) {
+      if ((img.getAttribute("src") || "") === path) return;
+      img.hidden = true;
+      if (path) img.src = path;
+      else img.removeAttribute("src");
+    }
+
     showPorts(ports, hdmi) {
       const signature = JSON.stringify([hdmi,ports]);
       if (signature === this.portKey) return;
@@ -303,20 +319,15 @@
       const arc = a.arc_established === true ? "ARC aktiv" : a.arc_established === false ? "ARC inaktiv" : "";
       const audio = [deviceName(a.hdmi_audio_device), arc].filter(Boolean).join(" · ");
       const subtitle = [...new Set([a.media_artist, a.session_subtitle, a.session_description].filter(x => x && x !== title))].join(" · ");
-      const picture = on && Boolean(hdmi) === (a.artwork_type === "hdmi_logo") && typeof a.entity_picture === "string" &&
+      const appIcon = on && !hdmi && app && typeof a.app_icon === "string" &&
+        /^\/wohnzimmer_adb\/app-icons-v1\/[a-z0-9-]+\.png$/.test(a.app_icon) ? a.app_icon : "";
+      const picture = on && a.artwork_type !== "app_icon" &&
+        Boolean(hdmi) === (a.artwork_type === "hdmi_logo") && typeof a.entity_picture === "string" &&
         a.entity_picture.startsWith("/api/media_player_proxy/") ? a.entity_picture : "";
       u.artwork.dataset.mode = a.artwork_type || "";
       u.artwork.alt = hdmi ? "Gerätelogo" : "Aktuelles Medienbild";
-      if (picture !== this.artworkPath) {
-        this.artworkPath = picture;
-        u.artwork.hidden = true;
-        if (picture) {
-          u.artwork.src = picture;
-        } else {
-          u.artwork.hidden = true;
-          u.artwork.removeAttribute("src");
-        }
-      }
+      this.showImage(u.artwork, picture);
+      this.showImage(u.appIcon, appIcon);
       u.power.disabled = missing;
       u.power.classList.toggle("on", on);
       u.status.classList.toggle("on", on);

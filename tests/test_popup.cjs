@@ -17,6 +17,8 @@ class Element {
   attachShadow() { return this.shadowRoot = new Element(); }
   setAttribute(name, value) { this.attrs[name] = value; }
   removeAttribute(name) { delete this.attrs[name]; }
+  set src(value) { this.setAttribute("src", value); }
+  get src() { return this.attrs.src; }
 }
 
 const tag = "wohnzimmer-adb-more-info";
@@ -91,6 +93,37 @@ test("each key targets the integration's own remote after renaming", async () =>
   }
   assert.deepEqual(calls, keys.map(key =>
     ["remote", "send_command", {command: [key]}, {entity_id: remote}]));
+});
+
+test("the app badge complements real artwork without repeating the logo", () => {
+  const {view, hass} = fixture();
+  const base = "/wohnzimmer_adb/app-icons-v1/";
+  const update = (attributes, state = "playing") => {
+    view.stateObj = {...hass.states[player], state, attributes};
+  };
+  const cover = "/api/media_player_proxy/media_player.test";
+  const live = {app_icon: base + "itv.png", app_name: "iTV", entity_picture: cover,
+    artwork_type: "programme"};
+  update(live);
+  assert.equal(view.native.stateObj.attributes.entity_picture, cover);
+  assert.equal(view.logo.src, live.app_icon);
+  assert.equal(view.appName.textContent, "iTV");
+  assert.equal(view.app.hidden, false);
+  update({app_icon: base + "google-tv.png", entity_picture: base + "google-tv.png",
+    app_name: "Google TV", artwork_type: "app_icon"}, "on");
+  assert.equal(view.app.hidden, true);
+  assert.equal(view.native.stateObj.attributes.entity_picture, base + "google-tv.png");
+  assert.equal(view.logo.src, undefined);
+  for (const bad of [{hdmi_input: "HDMI 1"}, {app_icon: "https://example.invalid/x.png"},
+    {app_icon: base + "../x.png"}, {app_icon: null}]) {
+    update(live);
+    update({...live, ...bad});
+    assert.equal(view.app.hidden, true);
+    assert.equal(view.logo.src, undefined);
+  }
+  update(live);
+  update(live, "off");
+  assert.equal(view.app.hidden, true);
 });
 
 test("no accidental commands with a missing, ambiguous or unavailable target", async () => {

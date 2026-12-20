@@ -21,6 +21,7 @@ class Element {
   append(...nodes) { this.children.push(...nodes); }
   replaceChildren(...nodes) { this.children = nodes; }
   setAttribute(name, value) { this.attributes[name] = value; }
+  getAttribute(name) { return name === "src" ? this.src : this.attributes[name]; }
   removeAttribute(name) { delete this[name]; }
   click() { if (!this.disabled) this.onclick(); }
 }
@@ -146,6 +147,58 @@ test("An app replaces HDMI details and artwork without losing session or Luma da
   update({...hdmi, hdmi_input: undefined, app_name: "YouTube", media_title: "Video"});
   assert.equal(u.title.textContent, "Video");
   assert.equal(u.artwork.src, undefined);
+});
+
+test("active app icon sits beside real artwork or replaces duplicate fallback artwork", () => {
+  const {u, update} = fixture();
+  const base = "/wohnzimmer_adb/app-icons-v1/";
+  update({app_name: "Netflix", app_icon: base + "netflix.png", media_title: "Movie",
+    entity_picture: picture, artwork_type: "poster"});
+  u.appIcon.onload();
+  u.artwork.onload();
+  assert.equal(u.appIcon.src, base + "netflix.png");
+  assert.equal(u.appIcon.hidden, false);
+  assert.equal(u.artwork.src, picture);
+  assert.equal(u.artwork.hidden, false);
+  assert.equal(u.app.textContent, "Netflix");
+  assert.equal(u.title.textContent, "Movie");
+
+  const home = {app_name: "Google TV", app_icon: base + "google-tv.png",
+    artwork_type: "app_icon", entity_picture: picture};
+  update(home);
+  assert.equal(u.appIcon.hidden, true);
+  assert.equal(u.appIcon.src, home.app_icon);
+  u.appIcon.onload();
+  assert.equal(u.appIcon.hidden, false);
+  assert.equal(u.artwork.src, undefined);
+  assert.equal(u.artwork.hidden, true);
+  assert.equal(u.title.textContent, "Google TV");
+  update(home);
+  assert.equal(u.appIcon.hidden, false);
+  u.appIcon.onerror();
+  assert.equal(u.appIcon.hidden, true);
+});
+
+test("icon paths are local only and stale icons clear on HDMI, standby and disconnect", () => {
+  const {u, update} = fixture();
+  const base = "/wohnzimmer_adb/app-icons-v1/";
+  const app = {app_name: "YouTube", app_icon: base + "youtube.png"};
+  const clear = (attributes, state) => {
+    update(app);
+    u.appIcon.onload();
+    assert.equal(u.appIcon.hidden, false);
+    update(attributes, state);
+    u.appIcon.onload();
+    assert.equal(u.appIcon.hidden, true);
+    assert.equal(u.appIcon.src, undefined);
+  };
+  for (const app_icon of ["https://example.invalid/logo.png", "//example.invalid/logo.png",
+    base + "../logo.png", base + "logo.svg", base + "logo.png?track", undefined]) {
+    clear({...app, app_icon});
+  }
+  for (const state of ["off", "standby", "unknown", "unavailable"]) clear(app, state);
+  clear({...app, ...hdmi});
+  assert.equal(u.artwork.src, picture);
 });
 
 test("CEC strings stay plain text, malformed ports and external image URLs are ignored", () => {

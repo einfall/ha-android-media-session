@@ -5,6 +5,7 @@ from homeassistant.components.media_player import (
     MediaPlayerState as S,
 )
 
+from .app_logo import icon_url
 from .const import DATA_MORE_INFO
 from .coordinator import TVEntity
 
@@ -77,6 +78,13 @@ class TVPlayer(TVEntity, MediaPlayerEntity):
     def media_image_hash(self):
         return self.coordinator.data.get("cover_digest")
 
+    @property
+    def media_image_local(self):
+        """Use HA's standard media proxy for artwork and a local logo otherwise."""
+        if self.media_image_hash:
+            return super().media_image_local
+        return icon_url(self.coordinator.data)
+
     async def async_get_media_image(self):
         if (logo := self.coordinator.hdmi_logo) is not None:
             return logo.content, logo.mime
@@ -120,6 +128,10 @@ class TVPlayer(TVEntity, MediaPlayerEntity):
                   if k not in ("media_id", "updated_ms", "buffered_position_ms", "position_ms")}
         fields["session_status"] = data["status"]
         fields.update(data.get("hdmi", {}))
+        if app_icon := icon_url(data):
+            fields["app_icon"] = app_icon
+            if not self.media_image_hash:
+                fields["artwork_type"] = "app_icon"
         if data.get("artwork_type"):
             fields["artwork_type"] = data["artwork_type"]
         fields["connection_mode"] = "direct"

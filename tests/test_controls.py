@@ -67,10 +67,10 @@ def _load():
     )
     with patch.dict(sys.modules, modules):
         return tuple(importlib.import_module(f"tv_test.{name}")
-                     for name in ("coordinator", "remote", "media_player", "image", "sensor"))
+                     for name in ("coordinator", "remote", "media_player", "image", "sensor", "app_logo"))
 
 
-coord, remote, media_player, image_platform, sensor = _load()
+coord, remote, media_player, image_platform, sensor, app_logo = _load()
 
 _LUMA_SESSION = (
     "110.0 0.0\npackage=com.gathin.tvhome\nactive=true\n"

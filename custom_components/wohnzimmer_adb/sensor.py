@@ -7,6 +7,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import callback
 from homeassistant.util import dt as dt_util
 
+from .app_logo import icon_url
 from .coordinator import TVEntity
 
 PARALLEL_UPDATES = 0
@@ -165,6 +166,12 @@ class TVSensor(TVEntity, SensorEntity):
         self._key = key
         self._attr_name = name
         self._attr_icon = icon
+
+    @property
+    def entity_picture(self):
+        if self._key == "app":
+            return icon_url(self.coordinator.data)
+        return None
 
     @property
     def native_value(self):

@@ -37,9 +37,15 @@ On the TV's device page, open the **media player** under **Controls**. Version 2
 
 The integration registers the local JavaScript module automatically. No dashboard card is required. The extra buttons use `custom_ui_more_info`, whose support depends on the Home Assistant frontend version.
 
+### App icons
+
+On Android TV and Google TV, the **App** sensor and the media player show the active app's icon. When a programme image, channel logo or wallpaper is available, the app icon appears next to the app name above the directional pad. Otherwise the player uses the icon as the main image. HDMI keeps its own device artwork.
+
+The integration matches the foreground package against [a local catalogue](custom_components/wohnzimmer_adb/app_logo.py) with 24 icons, including Google TV, YouTube, Netflix, Prime Video, Disney+, iTV and Luma Dock. It makes no extra ADB calls or online requests for icons. The player attribute `app_icon` contains a local path and is omitted on HDMI, in standby and for unknown apps.
+
 ### Upgrading
 
-Update the integration, restart Core and reload Home Assistant in your browser or reopen the Companion app. **Direct connections from 2.0 and 2.1** keep their selected key and entity IDs.
+Update the integration, restart Core and reload Home Assistant in your browser or reopen the Companion app. **Direct connections from 2.0, 2.1 and 2.2** keep their selected key and entity IDs.
 
 **Version 1.x and bridged connections from 2.0** require manual reconfiguration. Bridge support ended in version 2.1. The integration does not switch or remove entries automatically.
 
@@ -94,7 +100,7 @@ data:
 
 ### Optional dashboard
 
-The standard Home Assistant controls work immediately. To add the German remote card, copy [wohnzimmer-tv.js](www/wohnzimmer-tv.js) into `/config/www/`. Register `/local/wohnzimmer-tv.js?v=1.3.0` as a JavaScript module in dashboard resources. In a new dashboard, adapt [dashboard.json](dashboard.json) to your entity IDs and app packages. The card is installed separately from the integration. **Mehr** shows the port overview.
+The standard Home Assistant controls work immediately. To add the German remote card, copy [wohnzimmer-tv.js](www/wohnzimmer-tv.js) into `/config/www/`. Register `/local/wohnzimmer-tv.js?v=2.3.0` as a JavaScript module in dashboard resources. In a new dashboard, adapt [dashboard.json](dashboard.json) to your entity IDs and app packages. The card is installed separately from the integration. **Mehr** shows the port overview.
 
 ## Data and limitations
 
@@ -117,4 +123,4 @@ The tests simulate the Home Assistant boundary and exercise the session parser, 
 
 [MIT](LICENSE). The public integration icon is [Television from Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji/tree/main/assets/Television), distributed under its [MIT license](THIRD_PARTY_NOTICES.md).
 
-The PlayStation identification image is a third-party brand asset. See [third-party notices](THIRD_PARTY_NOTICES.md).
+See [third-party notices](THIRD_PARTY_NOTICES.md) for the PlayStation and app identification images.
