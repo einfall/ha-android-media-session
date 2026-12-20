@@ -16,7 +16,7 @@ from unittest.mock import AsyncMock, Mock, patch
 def _load():
     modules = {}
     for path in (
-        "homeassistant", "homeassistant.core", "homeassistant.exceptions",
+        "homeassistant", "homeassistant.const", "homeassistant.core", "homeassistant.exceptions",
         "homeassistant.helpers", "homeassistant.helpers.entity_registry",
         "homeassistant.helpers.device_registry", "homeassistant.helpers.event",
         "homeassistant.helpers.update_coordinator", "homeassistant.util",
@@ -32,6 +32,8 @@ def _load():
         str(Path(__file__).resolve().parents[1] / "custom_components" / "wohnzimmer_adb")
     ]
     ha = modules["homeassistant"]
+    ha.const.EntityCategory = SimpleNamespace(DIAGNOSTIC="diagnostic")
+    ha.components.sensor.SensorDeviceClass = SimpleNamespace(TIMESTAMP="timestamp", UPTIME="uptime")
     ha.core.callback = lambda f: f
     ha.exceptions.HomeAssistantError = RuntimeError
     ha.exceptions.ServiceValidationError = ValueError
@@ -235,6 +237,14 @@ class Controls(unittest.IsolatedAsyncioTestCase):
         del self.states["remote.tv"]
         await self.tv.key("CENTER")
         self.shell.assert_awaited_once_with("input keyevent 23")
+
+    async def test_passthrough_survives_switch_back(self):
+        uri = "content://android.media.tv/passthrough/org.example.input%2F.Service%2FHDMI1234"
+        await self.tv.source(uri)
+        self.shell.assert_awaited_once_with(f"am start -a android.intent.action.VIEW -d '{uri}'")
+        with self.assertRaises(ValueError):
+            await self.tv.source(uri + "'; id")
+        self.assertEqual(self.shell.await_count, 1)
 
     async def test_timing_and_off(self):
         self.shell.side_effect = [

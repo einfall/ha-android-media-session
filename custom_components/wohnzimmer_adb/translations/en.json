@@ -4,7 +4,40 @@
     "step": {
       "user": {
         "title": "Connect Android TV",
-        "description": "Select your existing ADB player. Optionally add an Android TV remote, an input source player and a separate speaker.",
+        "description": "Choose direct ADB for a standalone connection, or reuse an existing Android Debug Bridge entry.",
+        "data": {
+          "mode": "Connection"
+        }
+      },
+      "reconfigure": {
+        "title": "Change the TV connection",
+        "description": "The existing device and entity IDs will be kept. Before switching to direct ADB, disable the Android Debug Bridge entry for this TV only. Keep the entry so you can switch back.",
+        "data": {
+          "mode": "Connection"
+        }
+      },
+      "direct": {
+        "title": "Connect directly with ADB",
+        "description": "Enable network debugging and confirm the authorization prompt on the TV. Enter the TV's ADB port. This mode does not support wireless debugging with a pairing code. Use a trusted network.",
+        "data": {
+          "name": "Device name",
+          "host": "IP address or hostname",
+          "port": "ADB port",
+          "use_ha_key": "Use Home Assistant’s existing ADB key",
+          "wake_mac": "MAC address for Wake-on-LAN",
+          "tv_player": "TV for input selection",
+          "audio_player": "Speaker for volume and mute"
+        },
+        "data_description": {
+          "use_ha_key": "Choose this when switching from Android Debug Bridge with its default key. Otherwise a separate key is generated.",
+          "wake_mac": "Optional. The TV must support Wake-on-LAN.",
+          "tv_player": "Optional. Choose the manufacturer’s media player for input switching.",
+          "audio_player": "Optional. Leave empty to control volume over ADB."
+        }
+      },
+      "legacy": {
+        "title": "Reuse Android Debug Bridge",
+        "description": "Select the ADB media player for this TV. You can also use Android TV Remote, the manufacturer's media player and a separate speaker.",
         "data": {
           "name": "Device name",
           "adb_player": "Android Debug Bridge",
@@ -14,7 +47,27 @@
         }
       }
     },
-    "error": {"invalid": "Please choose a valid entry."},
-    "abort": {"already_configured": "This TV is already configured."}
+    "error": {
+      "invalid": "Choose a valid entry or enter a name.",
+      "invalid_host": "Enter a valid IP address or hostname without a port.",
+      "invalid_mac": "Enter a valid unicast MAC address.",
+      "invalid_target": "Select a separate media player or leave this field empty. Direct mode does not use either Android TV integration.",
+      "adb_in_use": "The Android Debug Bridge entry for this address is still enabled. Disable that TV’s entry before switching to direct ADB.",
+      "cannot_connect": "Could not connect. Check the TV is awake, network debugging is enabled and the address and ADB port are correct.",
+      "not_authorized": "Confirm the ADB authorization request on the TV and try again.",
+      "key_error": "Could not load or create the ADB key. If the default Home Assistant key is missing, uncheck that option and authorize the new key on the TV."
+    },
+    "abort": {
+      "already_configured": "This TV is already configured.",
+      "reconfigure_successful": "The TV connection has been updated."
+    }
+  },
+  "selector": {
+    "mode": {
+      "options": {
+        "direct": "Direct ADB",
+        "legacy": "Existing Android Debug Bridge entry"
+      }
+    }
   }
 }

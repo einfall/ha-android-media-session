@@ -1,4 +1,4 @@
-"""Extend an existing Android Debug Bridge entry, without opening a second socket."""
+"""Connect directly to Android TV or retain an existing HA ADB bridge."""
 
 from homeassistant.const import Platform
 from homeassistant.helpers import config_validation as cv

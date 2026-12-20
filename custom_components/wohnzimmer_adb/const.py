@@ -28,7 +28,7 @@ APPS = {
     "com.plexapp.android": "Plex",
 }
 
-# Android TV Remote key name and Android KeyEvent number for the ADB fallback.
+# Android TV Remote key name and Android KeyEvent number for direct ADB.
 KEYS = {
     "HOME": ("HOME", 3), "BACK": ("BACK", 4), "MENU": ("MENU", 82),
     "UP": ("DPAD_UP", 19), "DOWN": ("DPAD_DOWN", 20),
@@ -41,6 +41,7 @@ KEYS = {
     "CHANNEL_UP": ("CHANNEL_UP", 166), "CHANNEL_DOWN": ("CHANNEL_DOWN", 167),
     "GUIDE": ("GUIDE", 172), "INFO": ("INFO", 165), "SETTINGS": ("SETTINGS", 176),
     "INPUT": ("TV_INPUT", 178), "TV": ("TV", 170), "SEARCH": ("SEARCH", 84),
+    **{f"HDMI_{i}": (f"TV_INPUT_HDMI_{i}", 242 + i) for i in range(1, 5)},
     "CAPTIONS": ("CAPTIONS", 175), "APP_SWITCH": ("APP_SWITCH", 187),
     "RED": ("PROG_RED", 183), "GREEN": ("PROG_GREEN", 184),
     "YELLOW": ("PROG_YELLOW", 185), "BLUE": ("PROG_BLUE", 186),

@@ -1,7 +1,11 @@
 """Expose session information as individual states for dashboard and automation use."""
 
-from homeassistant.components.sensor import SensorEntity
+from datetime import timedelta
+
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
+from homeassistant.const import EntityCategory
 from homeassistant.core import callback
+from homeassistant.util import dt as dt_util
 
 from .coordinator import TVEntity
 
@@ -10,6 +14,16 @@ _POWER = {
     "on": "Eingeschaltet", "standby": "Standby", "turning_on": "Wird eingeschaltet",
     "turning_off": "Wechselt in Standby",
 }
+_DIAGNOSTICS = (
+    ("connected", "ADB-Verbindung", "mdi:connection"),
+    ("last_connected", "Letzte ADB-Verbindung", "mdi:clock-check-outline"),
+    ("manufacturer", "Hersteller", "mdi:factory"),
+    ("model", "Modell", "mdi:television"),
+    ("android_version", "Android-Version", "mdi:android"),
+    ("network", "Netzwerkschnittstelle", "mdi:lan-connect"),
+    ("uptime", "Letzter Systemstart", "mdi:restart"),
+    ("packages", "Installierte Apps", "mdi:apps"),
+)
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -23,6 +37,10 @@ async def async_setup_entry(hass, entry, async_add_entities):
         TVSensor(entry.runtime_data, "subtitle", "Untertitel", "mdi:subtitles-outline"),
         TVSensor(entry.runtime_data, "state", "MediaSession", "mdi:play-circle-outline"),
     ])
+    if entry.data.get("mode") == "direct":
+        async_add_entities([
+            ADBDiagnostic(entry.runtime_data, *spec) for spec in _DIAGNOSTICS
+        ])
     known = set()
 
     @callback
@@ -36,6 +54,72 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
     entry.async_on_unload(entry.runtime_data.async_add_listener(discover_ports))
     discover_ports()
+
+
+class ADBDiagnostic(TVEntity, SensorEntity):
+    """Direct ADB diagnostics remain separate from playback and power state."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _unrecorded_attributes = frozenset({"packages"})
+
+    def __init__(self, coordinator, key, name, icon):
+        super().__init__(coordinator, f"adb_{key}")
+        self._key = key
+        self._attr_name = name
+        self._attr_icon = icon
+        self._attr_entity_registry_enabled_default = key != "packages"
+        if key == "last_connected":
+            self._attr_device_class = SensorDeviceClass.TIMESTAMP
+        elif key == "uptime":
+            # HA's uptime class suppresses small differences in poll latency.
+            self._attr_device_class = getattr(
+                SensorDeviceClass, "UPTIME", SensorDeviceClass.TIMESTAMP
+            )
+            self._attr_uptime_drift_tolerance = 10
+            self._sample = None
+            self._boot_time = None
+
+    @property
+    def diagnostics(self):
+        return (self.coordinator.data or {}).get("diagnostics", {})
+
+    @property
+    def available(self):
+        if self._key in ("connected", "last_connected"):
+            return True
+        return super().available and self.diagnostics.get("connected") is True
+
+    @property
+    def native_value(self):
+        data = self.diagnostics
+        value = data.get(self._key)
+        if self._key == "connected":
+            return "Verbunden" if value else "Getrennt"
+        if self._key == "last_connected":
+            return value
+        if not self.available or value is None:
+            return None
+        if self._key == "packages":
+            return len(value)
+        if self._key == "uptime":
+            # Never advance the boot time on unrelated speaker state changes.
+            sample = (value, data.get("sampled_at"))
+            if self._sample != sample:
+                sampled_at = sample[1] or dt_util.utcnow()
+                self._boot_time = sampled_at - timedelta(seconds=value)
+                self._sample = sample
+            return self._boot_time
+        return value
+
+    @property
+    def extra_state_attributes(self):
+        if self._key == "connected":
+            return {"connected": bool(self.diagnostics.get("connected"))}
+        if self._key == "packages" and self.available:
+            packages = self.diagnostics.get("packages")
+            if packages is not None:
+                return {"packages": list(packages)}
+        return None
 
 
 class HDMIPort(TVEntity, SensorEntity):

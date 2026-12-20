@@ -1,16 +1,15 @@
 {
   "domain": "wohnzimmer_adb",
   "name": "Android TV – MediaSession & Remote",
-  "after_dependencies": ["androidtv_remote", "philips_js", "sonos"],
+  "after_dependencies": ["androidtv", "androidtv_remote", "philips_js", "sonos"],
   "categories": ["media_entertainment.tv_streaming"],
   "codeowners": ["@einfall"],
   "config_flow": true,
   "connectivity": ["network"],
-  "dependencies": ["androidtv"],
   "documentation": "https://github.com/einfall/ha-android-media-session",
   "integration_type": "device",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/einfall/ha-android-media-session/issues",
-  "requirements": [],
-  "version": "1.3.0"
+  "requirements": ["adb-shell[async]==0.4.4"],
+  "version": "2.0.0"
 }

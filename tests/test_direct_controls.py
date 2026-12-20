@@ -1,0 +1,171 @@
+"""Verify direct ADB behavior without any Android integration or physical TV."""
+
+import asyncio
+from types import SimpleNamespace
+import unittest
+from unittest.mock import AsyncMock, patch
+
+from test_controls import coord, media_player
+from test_direct_state import snapshot, music
+
+_INFO = (
+    "__ATV_MODEL__\nTV\n__ATV_MANUFACTURER__\nManufacturer\n__ATV_ANDROID__\n11\n"
+    "__ATV_PACKAGES__\npackage:com.netflix.ninja\npackage:org.droidtv.playtv\n"
+)
+_ACTIVE = snapshot(
+    focus="mFocusedApp=ActivityRecord{x u0 com.netflix.ninja/.Home}",
+    audio=music("2 (speaker): 15", "speaker"),
+)
+_SESSION = (
+    "120.0 0.0\npackage=com.netflix.ninja\nactive=true\n"
+    "state=PlaybackState {state=3, position=5000, speed=1.0, updated=119000}\n"
+    "metadata: size=3, description=Episode, Series, null\n"
+    "__ANDROIDTV_CEC_STATE__\nport_id: 1, type: HDMI_IN, address: 0x1000, cec: true"
+)
+
+
+class DirectControls(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.stock = []
+        self.hass = SimpleNamespace(
+            registry=None, states={}, services=SimpleNamespace(async_call=AsyncMock()),
+            config_entries=SimpleNamespace(async_entries=lambda *a, **k: self.stock),
+            async_create_task=asyncio.create_task,
+        )
+        self.entry = SimpleNamespace(
+            data={"mode": "direct", "host": "tv.local", "port": 5555},
+            unique_id="preserved", title="TV",
+        )
+        self.tv = coord.TVCoordinator(self.hass, self.entry)
+        self.tv.async_request_refresh = AsyncMock()
+        self.player = media_player.TVPlayer(self.tv, "player")
+        self.client = self.tv.direct.client = SimpleNamespace(
+            connected=True, last_connected=None, close=AsyncMock(), adb_shell=AsyncMock(),
+        )
+        self.shell = self.client.adb_shell
+        self.tv.data = {"on": True, "inputs": ()}
+
+    async def poll(self, *answers):
+        self.shell.side_effect = answers
+        self.tv.data = await self.tv._async_update_data()
+        self.shell.side_effect = None
+        self.shell.return_value = ""
+
+    async def test_standalone_session_and_real_standby_shape(self):
+        self.tv.listen()
+        await self.poll(_ACTIVE, _INFO, _SESSION)
+        self.assertEqual(self.player._attr_unique_id, "preserved_player")
+        self.assertEqual(self.player.media_title, "Episode")
+        self.assertEqual(self.player.app_name, "Netflix")
+        self.assertEqual(self.player.volume_level, 0.15)
+        self.assertEqual(self.player.extra_state_attributes["connection_mode"], "direct")
+        self.assertIn("HDMI 1", self.player.source_list)
+        self.assertTrue(self.tv.data["diagnostics"]["connected"])
+        await self.poll("__ATV_UPTIME__\n110.2 0.0\n__ATV_POWER__\n  mWakefulness=Asleep\n"
+                        "Display Power: state=OFF\n__ATV_NETWORK__\ndummy0\neth0\ndummy0\n")
+        self.assertEqual(self.player.state, "off")
+        self.assertEqual(self.tv.data["diagnostics"]["network"], "eth0")
+        self.assertIsNone(self.player.media_title)
+        self.assertIsNone(self.player.media_image_hash)
+        self.assertEqual(self.shell.await_count, 4)
+        self.hass.services.async_call.assert_not_called()
+
+    async def test_commands_use_own_connection(self):
+        await self.poll(_ACTIVE, _INFO, _SESSION)
+        self.shell.reset_mock()
+        await self.tv.key("UP")
+        await self.tv.key("CENTER", hold=1)
+        await self.tv.key("MUTE")
+        await self.player.async_volume_down()
+        await self.player.async_volume_up()
+        await self.player.async_set_volume_level(0.32)
+        await self.player.async_select_source("HDMI 1")
+        await self.player.async_turn_off()
+        await self.player.async_turn_on()
+        self.assertEqual([x.args[0] for x in self.shell.await_args_list], [
+            "input keyevent 19", "input keyevent --longpress 23", "input keyevent 164",
+            "input keyevent 25", "input keyevent 24", "cmd media_session volume --stream 3 --set 32",
+            "input keyevent 243", "input keyevent 223", "input keyevent 224",
+        ])
+        self.hass.services.async_call.assert_not_called()
+
+    async def test_safe_sources(self):
+        await self.poll(_ACTIVE, _INFO, _SESSION)
+        await self.tv.source("Netflix")
+        self.assertIn("monkey -p com.netflix.ninja ", self.shell.await_args.args[0])
+        await self.tv.source("!com.netflix.ninja")
+        self.shell.assert_awaited_with("am force-stop com.netflix.ninja")
+        uri = "content://android.media.tv/passthrough/org.example.input%2F.Service%2FHDMI1234"
+        await self.tv.source(uri)
+        self.shell.assert_awaited_with(f"am start -a android.intent.action.VIEW -d '{uri}'")
+        self.shell.reset_mock()
+        for bad in ("!org.droidtv.playtv", "!!com.netflix.ninja", "other.missing",
+                    "com.netflix.ninja; id", uri + "'; id", uri + "%0a", uri + "?x=y"):
+            with self.assertRaises(ValueError):
+                await self.tv.source(bad)
+        self.shell.assert_not_called()
+
+    async def test_absolute_mute_checks_current_state(self):
+        self.shell.side_effect = [_ACTIVE, "", _ACTIVE, ""]
+        await self.player.async_mute_volume(True)
+        await self.player.async_mute_volume(False)
+        self.assertEqual(sum(call.args[0] == "input keyevent 164"
+                             for call in self.shell.await_args_list), 1)
+        with self.assertRaises(RuntimeError):
+            await self.player.async_mute_volume(True)
+
+    async def test_connection_loss_does_not_repeat_commands_or_leak_data(self):
+        await self.poll(_ACTIVE, _INFO, _SESSION)
+        self.client.connected = False
+        await self.poll(coord.ADBError("cannot_connect"))
+        self.assertFalse(self.tv.data["available"])
+        self.assertIsNone(self.player.media_title)
+        self.assertFalse(self.tv.data["diagnostics"]["connected"])
+        self.assertIsNone(self.player.volume_level)
+        await self.poll()
+        self.assertEqual(self.shell.await_count, 4)
+        self.tv.direct._retry_after = 0
+        self.client.connected = True
+        await self.poll(_ACTIVE, _SESSION)
+        self.assertEqual(self.player.media_title, "Episode")
+
+    async def test_standalone_conflict_and_unload(self):
+        self.stock.append(SimpleNamespace(data={"host": "TV.local", "port": 5555}))
+        await self.poll()
+        self.client.close.assert_awaited_once()
+        self.shell.assert_not_called()
+        self.stock.clear()
+        await self.tv.direct.close()
+        with self.assertRaises(RuntimeError):
+            await self.tv.key("HOME")
+        self.shell.assert_not_called()
+
+    async def test_wake_only_on_explicit_turn_on_when_offline(self):
+        wake = AsyncMock()
+        self.tv.direct.mac = "02:00:00:00:00:01"
+        self.shell.side_effect = coord.ADBError("cannot_connect")
+        with patch.dict(self.tv.direct.power.__func__.__globals__, {"async_wake": wake}):
+            with self.assertRaises(RuntimeError):
+                await self.player.async_turn_off()
+            wake.assert_not_called()
+            await self.player.async_turn_on()
+            wake.assert_awaited_once_with(self.hass, self.tv.direct.mac)
+            self.shell.side_effect = coord.ADBError("not_authorized")
+            with self.assertRaises(RuntimeError):
+                await self.player.async_turn_on()
+            self.assertEqual(wake.await_count, 1)
+
+    async def test_configured_audio_has_no_implicit_fallback(self):
+        self.entry.data.update(audio_player="media_player.external")
+        tv = coord.TVCoordinator(self.hass, self.entry)
+        tv.direct.client = self.client
+        with self.assertRaises(RuntimeError):
+            await tv.key("VOLUME_DOWN")
+        self.shell.assert_not_called()
+        self.hass.states["media_player.external"] = SimpleNamespace(
+            state="playing", attributes={"volume_level": 0.44}
+        )
+        self.assertEqual(tv.audio["volume_level"], 0.44)
+        await tv.key("VOLUME_UP")
+        self.hass.services.async_call.assert_awaited_once()
+        self.shell.assert_not_called()

@@ -1,3 +1,10 @@
+## 2.0.0
+
+- Connect directly to each Android TV over TCP ADB with local key generation, automatic reconnection and optional Wake-on-LAN. Direct mode works without Home Assistant's Android Debug Bridge or Android TV Remote integrations.
+- Control apps, playback, volume and supported HDMI inputs directly. Keep an optional speaker or manufacturer player for audio and source selection.
+- Inspect connection status, device details and boot time. The installed package sensor is disabled by default.
+- Restart Core after upgrading. Existing entries keep their current connection. Follow the [migration guide](README.md#upgrading-from-1x) to switch in place and preserve entity IDs. The optional dashboard module is unchanged.
+
 ## 1.3.0
 
 - Identify devices by HDMI-CEC and show the selected device and port on the player, with a local PlayStation logo for supported consoles.

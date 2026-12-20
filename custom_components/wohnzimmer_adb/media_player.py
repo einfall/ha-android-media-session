@@ -120,7 +120,9 @@ class TVPlayer(TVEntity, MediaPlayerEntity):
         fields.update(data.get("hdmi", {}))
         if data.get("artwork_type"):
             fields["artwork_type"] = data["artwork_type"]
-        fields["volume_source"] = self.coordinator.target("audio_player")
+        fields["connection_mode"] = "direct" if self.coordinator.direct else "legacy"
+        fields["volume_source"] = ("direct" if self.coordinator.direct_audio
+                                   else self.coordinator.target("audio_player"))
         return fields
 
     async def async_turn_on(self):
