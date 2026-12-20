@@ -1,3 +1,8 @@
+## 2.4.3
+
+- Show local app icons in the remote's current activity field and dropdown. Preserve the existing activity list and the Home Assistant power switch.
+- Keep activity names visible if a logo is missing. Fall back to the standard selector on older frontends without the dropdown components.
+
 ## 2.4.2
 
 - Add HBO Max, HBO, DAZN, F1 TV, RTL+, Zattoo and discovery+ to the local icon catalogue.

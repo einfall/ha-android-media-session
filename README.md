@@ -37,6 +37,10 @@ On the TV's device page, open the **media player** under **Controls**. Version 2
 
 The integration registers the local JavaScript module automatically. No dashboard card is required. The extra buttons use `custom_ui_more_info`, whose support depends on the Home Assistant frontend version.
 
+### Current activity on the remote
+
+Under **Controls**, open the **remote**. **Current activity** shows the app logo beside the current name and in the dropdown when available. Choose an activity to launch it on this TV. The order and activity names used in automations stay unchanged. Missing images and older frontends fall back to text.
+
 ### Launch installed apps
 
 Tap an app below the directional pad to open it on that TV. A ring marks the active app. Scroll the grid to see more. On the optional dashboard card, configured favourites appear first and **Alle anzeigen** reveals the remaining apps.

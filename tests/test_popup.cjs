@@ -9,11 +9,13 @@ class Element {
   constructor(tag) {
     this.localName = tag;
     this.children = [];
-    this.style = {};
+    this.style = {setProperty(name, value) { this[name] = value; }};
+    this.handlers = {};
     this.attrs = {};
     this.isConnected = true;
   }
   append(...children) { this.children.push(...children); }
+  addEventListener(name, handler) { this.handlers[name] = handler; }
   replaceChildren(...children) { this.children = children; }
   contains(child) { return this.children.includes(child); }
   attachShadow() { return this.shadowRoot = new Element(); }
@@ -25,11 +27,19 @@ class Element {
 
 const tag = "wohnzimmer-adb-more-info";
 const file = path.resolve(__dirname, "../custom_components/wohnzimmer_adb/remote.js");
-let Dialog;
+const activityTag = "wohnzimmer-adb-activities";
+let Dialog, ActivityDialog;
+let nativeDropdown = true;
 vm.runInNewContext(fs.readFileSync(file, "utf8"), {
   HTMLElement: Element,
   document: {createElement: tag => new Element(tag)},
-  customElements: { get() {}, define(name, cls) { assert.equal(name, tag); Dialog = cls; } }
+  customElements: {
+    get(name) { return nativeDropdown && ["ha-dropdown", "ha-dropdown-item"].includes(name); },
+    define(name, cls) {
+      if (name === activityTag) ActivityDialog = cls;
+      else { assert.equal(name, tag); Dialog = cls; }
+    }
+  }
 }, {filename: file});
 
 const player = "media_player.test";
@@ -60,6 +70,100 @@ function fixture() {
   view.connectedCallback();
   return {view, hass, calls};
 }
+
+function activities() {
+  const {hass, calls} = fixture();
+  const view = new ActivityDialog();
+  const update = (current = "Luma Dock", state = "on", id = remote) => {
+    hass.states[id] = Object.freeze({entity_id: id, state, attributes: Object.freeze({
+      custom_ui_more_info: activityTag, current_activity: current, supported_features: 4,
+      activity_list: ["Luma Dock", "YouTube", "Other", "Invalid", "<b>TV</b>"],
+      activity_icons: {
+        "Luma Dock": "/wohnzimmer_adb/app-icons-v1/luma-dock.png",
+        YouTube: "/wohnzimmer_adb/app-icons-v1/youtube.png",
+        Invalid: "https://example.invalid/icon.png",
+        "<b>TV</b>": "/wohnzimmer_adb/app-icons-v1/../file.png"
+      }
+    })});
+    view.hass = hass;
+    view.stateObj = hass.states[id];
+  };
+  update();
+  view.connectedCallback();
+  return {view, hass, calls, update};
+}
+
+test("remote shows the local logo in its trigger and menu without changing activity values", () => {
+  const {view, update, hass} = activities();
+  assert.equal(view.label.textContent, "Aktuelle Aktivität");
+  assert.equal(view.value.textContent, "Luma Dock");
+  assert.equal(view.trigger.children[0].src, "/wohnzimmer_adb/app-icons-v1/luma-dock.png");
+  const [first, second, other, invalid, text] = view.items;
+  assert.equal(first.selected, true);
+  assert.equal(second.selected, false);
+  assert.equal(second.children[0].slot, "icon");
+  assert.equal(second.children[0].src, "/wohnzimmer_adb/app-icons-v1/youtube.png");
+  assert.equal(text.textContent, "<b>TV</b>");
+  for (const plain of [other, invalid, text]) assert.equal(plain.children.length, 0);
+  view.trigger.offsetWidth = 390;
+  view.menu.handlers["wa-show"]();
+  assert.equal(view.menu.style["--activity-width"], "390px");
+  update("YouTube");
+  assert.equal(view.items[1], second);
+  assert.equal(view.trigger.children[0].src, second.children[0].src);
+  assert.equal(first.selected, false);
+  assert.equal(second.selected, true);
+  second.children[0].onerror();
+  assert.equal(second.children[0].hidden, true);
+  assert.equal(second.textContent, "YouTube");
+  update("Other");
+  assert.equal(view.trigger.children[0], view.field);
+  assert.equal(view.value.textContent, "Other");
+  update("", "off");
+  assert.equal(view.trigger.disabled, false);
+  view.hass = {...hass, language:"en"};
+  assert.equal(view.label.textContent, "Current activity");
+  assert.equal(view.value.textContent, "Select activity");
+});
+
+test("changing an activity targets its own remote once and ignores stale selections", async () => {
+  const {view, update, hass, calls} = activities();
+  const [current, item] = view.items;
+  await view.select(current);
+  await view.select({value:"YouTube"});
+  view.menu.handlers["wa-select"]({stopPropagation() {}, detail: {item}});
+  await view.select(item);
+  assert.deepEqual(calls, [["remote", "turn_on", {entity_id: remote, activity: "YouTube"}]]);
+  update("Other", "unavailable");
+  await view.select(item);
+  update("Other", "on", "remote.test");
+  await view.select(item);
+  const next = view.items[1];
+  hass.states["remote.test"] = {entity_id:"remote.test", state:"on", attributes:{activity_list:[]}};
+  await view.select(next);
+  update("Other", "on", "remote.test");
+  view.isConnected = false;
+  await view.select(next);
+  assert.equal(calls.length, 1);
+  view.isConnected = true;
+  await view.select(next);
+  assert.deepEqual(calls[1], ["remote", "turn_on", {entity_id:"remote.test", activity:"YouTube"}]);
+  hass.callService = async () => { throw Error("offline"); };
+  await view.select(next);
+  assert.match(view.message.textContent, /nicht gestartet/);
+});
+
+test("older frontends get the original activity selector without recursion", () => {
+  nativeDropdown = false;
+  try {
+    const {view, hass} = activities();
+    assert.equal(view.native.hass, hass);
+    assert.equal(view.native.stateObj.attributes.supported_features, 4);
+    assert.equal(view.native.stateObj.attributes.activity_list[1], "YouTube");
+    assert.equal(view.native.stateObj.attributes.custom_ui_more_info, undefined);
+    assert.equal(hass.states[remote].attributes.custom_ui_more_info, activityTag);
+  } finally { nativeDropdown = true; }
+});
 
 test("native player receives current properties without recursion or state mutation", () => {
   const {view, hass} = fixture();

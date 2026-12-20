@@ -35,6 +35,10 @@ Optional kannst du den TV-Medienplayer des Herstellers für die Eingangswahl und
 
 Die Integration registriert das lokale JavaScript-Modul automatisch. Du brauchst dafür keine zusätzliche Dashboard-Karte. Ob die Tasten angezeigt werden, hängt davon ab, ob deine Home-Assistant-Oberfläche `custom_ui_more_info` unterstützt.
 
+### Aktuelle Aktivität der Fernbedienung
+
+Öffne unter **Steuerung** die **Fernbedienung**. Im Feld **Aktuelle Aktivität** und in der aufgeklappten Liste erscheint neben dem Namen das verfügbare App-Logo. Die Auswahl startet die App auf diesem Fernseher. Die Reihenfolge und die Namen für Automationen bleiben erhalten. Fehlt ein Bild oder unterstützt die Oberfläche das Menü mit Bildern noch nicht, bleibt der Name lesbar.
+
 ### Installierte Apps starten
 
 Tippe unter dem Steuerkreuz auf eine App, um sie direkt auf diesem Fernseher zu öffnen. Ein Rahmen markiert die aktive App. Scrolle für weitere Apps durch die Liste. Auf der optionalen Dashboard-Karte stehen die eingerichteten Favoriten zuerst. Über **Alle anzeigen** erreichst du die übrigen Apps.

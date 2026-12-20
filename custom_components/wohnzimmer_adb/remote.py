@@ -5,20 +5,28 @@ import asyncio
 from homeassistant.components.remote import RemoteEntity, RemoteEntityFeature
 from homeassistant.exceptions import ServiceValidationError
 
-from .const import ALIASES, COMMANDS
+from .app_logo import icon_url, package_icon
+from .const import ALIASES, APPS, COMMANDS, DATA_MORE_INFO
 from .coordinator import TVEntity
 
 PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities([TVRemote(entry.runtime_data, "remote")])
+    remote = TVRemote(entry.runtime_data, "remote")
+    if hass.data.get(DATA_MORE_INFO):
+        remote.more_info = "wohnzimmer-adb-activities"
+    async_add_entities([remote])
 
 
 class TVRemote(TVEntity, RemoteEntity):
     """TV keys, repeats, long presses and app activities."""
 
     _attr_supported_features = RemoteEntityFeature.ACTIVITY
+    more_info: str | None = None
+    _unrecorded_attributes = getattr(RemoteEntity, "_unrecorded_attributes", frozenset()) | frozenset(
+        {"activity_icons", "custom_ui_more_info"}
+    )
 
     @property
     def is_on(self):
@@ -31,6 +39,21 @@ class TVRemote(TVEntity, RemoteEntity):
     @property
     def activity_list(self):
         return list(self.coordinator.apps)
+
+    @property
+    def extra_state_attributes(self):
+        """Keep the original activity strings for services and automations."""
+        if not self.more_info:
+            return {}
+        icons = {}
+        for package, label in APPS.items():
+            if label in self.coordinator.apps and (url := package_icon(package)):
+                icons.setdefault(label, url)
+        # A foreground app can be known to the icon catalogue without being
+        # one of the remote's selectable activities.
+        if self.current_activity and (url := icon_url(self.coordinator.data)):
+            icons[self.current_activity] = url
+        return {"custom_ui_more_info": self.more_info, "activity_icons": icons}
 
     async def async_turn_on(self, **kwargs):
         if not self.is_on:

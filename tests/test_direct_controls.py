@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, patch
 
-from test_controls import coord, media_player
+from test_controls import coord, media_player, remote
 from test_direct_state import snapshot, music
 
 _INFO = (
@@ -82,6 +82,35 @@ class DirectControls(unittest.IsolatedAsyncioTestCase):
         attrs = players[1].extra_state_attributes
         self.assertEqual(attrs["custom_ui_more_info"], "wohnzimmer-adb-more-info")
         self.assertEqual(attrs["connection_mode"], "direct")
+
+    async def test_activity_logos_preserve_original_names_order_and_service(self):
+        await self.poll(_ACTIVE, _INFO, _SESSION)
+        self.entry.runtime_data = self.tv
+        self.hass.data = {}
+        remotes = []
+        await remote.async_setup_entry(self.hass, self.entry, remotes.extend)
+        self.assertEqual(remotes[0].extra_state_attributes, {})
+        self.hass.data[remote.DATA_MORE_INFO] = "wohnzimmer-adb-more-info"
+        await remote.async_setup_entry(self.hass, self.entry, remotes.extend)
+        control = remotes[1]
+        self.assertEqual(control.activity_list, ["Netflix", "Live-TV"])
+        self.assertEqual(control.current_activity, "Netflix")
+        attrs = control.extra_state_attributes
+        self.assertEqual(attrs["custom_ui_more_info"], "wohnzimmer-adb-activities")
+        self.assertEqual(attrs["activity_icons"], {
+            "Netflix": "/wohnzimmer_adb/app-icons-v1/netflix.png",
+            "Live-TV": "/wohnzimmer_adb/app-icons-v1/live-tv.png",
+        })
+        self.assertIn("activity_icons", control._unrecorded_attributes)
+        self.tv.source = AsyncMock()
+        await control.async_turn_on(activity="Live-TV")
+        self.tv.source.assert_awaited_once_with("Live-TV")
+        self.tv.data.update(app="HBO Max", app_id="com.wbd.stream")
+        self.assertEqual(control.extra_state_attributes["activity_icons"]["HBO Max"],
+                         "/wohnzimmer_adb/app-icons-v1/hbo-max.png")
+        self.assertNotIn("HBO Max", control.activity_list)
+        self.tv.data.update(app="Other", app_id="unknown.example")
+        self.assertEqual(control.extra_state_attributes["activity_icons"], attrs["activity_icons"])
 
     async def test_commands_use_own_connection(self):
         await self.poll(_ACTIVE, _INFO, _SESSION)

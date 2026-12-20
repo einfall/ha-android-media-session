@@ -1,5 +1,6 @@
-// Home Assistant loads this module once. Only our players opt into this dialog.
+// Home Assistant loads this module once for our players and remotes.
 const TAG = "wohnzimmer-adb-more-info";
+const ACTIVITY_TAG = "wohnzimmer-adb-activities";
 const DOMAIN = "wohnzimmer_adb";
 const APP_ICON = /^\/wohnzimmer_adb\/app-icons-v1\/[a-z0-9-]+\.png$/;
 const PACKAGE = /^[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)+$/;
@@ -397,3 +398,213 @@ class TVMoreInfo extends HTMLElement {
 }
 
 if (!customElements.get(TAG)) customElements.define(TAG, TVMoreInfo);
+
+// The standard remote control uses a text-only list. Use HA's dropdown and
+// menu items so keyboard navigation, popup placement and dismissal stay native.
+const activityStyles = `
+  :host, ha-dropdown, more-info-content { display: block; }
+  [hidden] { display: none !important; }
+  ha-dropdown::part(menu) { min-width: var(--activity-width); box-sizing: border-box; }
+  button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 56px;
+    padding: 8px 14px;
+    text-align: start;
+    border: 0;
+    border-bottom: 1px solid var(--secondary-text-color);
+    border-radius: var(--ha-border-radius-sm, 4px) var(--ha-border-radius-sm, 4px) 0 0;
+    background: var(--input-fill-color, var(--secondary-background-color));
+    color: var(--primary-text-color);
+    font: inherit;
+    cursor: pointer;
+  }
+  button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+  button:disabled { opacity: .6; cursor: default; }
+  button[aria-expanded=true] { border-color: var(--primary-color); }
+  button[aria-busy=true] { cursor: progress; }
+  button ha-icon { color: var(--secondary-text-color); --mdc-icon-size: 20px; }
+  .field { flex: 1; min-width: 0; }
+  .field span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .label { font-size: 12px; line-height: 16px; color: var(--secondary-text-color); }
+  .value { font-size: 16px; line-height: 22px; }
+  img { width: 32px; height: 32px; border-radius: 8px; object-fit: contain; flex: none; }
+  ha-dropdown-item { min-height: 44px; }
+  ha-dropdown-item img { width: 26px; height: 26px; border-radius: 6px; }
+  [role=status]:not(:empty) { margin-top: 8px; color: var(--error-color); }
+`;
+
+function activityLogo(icons, name) {
+  const url = icons?.[name];
+  if (typeof url !== "string" || !APP_ICON.test(url)) return;
+  const img = document.createElement("img");
+  img.alt = "";
+  img.onerror = () => { img.hidden = true; };
+  img.src = url;
+  return img;
+}
+
+class TVActivities extends HTMLElement {
+  constructor() {
+    super();
+    const root = this.attachShadow({mode: "open"});
+    const style = document.createElement("style");
+    style.textContent = activityStyles;
+    root.append(style);
+    if (!customElements.get("ha-dropdown") || !customElements.get("ha-dropdown-item")) {
+      // Older HA versions can still render the original text-only selector.
+      this.native = document.createElement("more-info-content");
+      root.append(this.native);
+      return;
+    }
+    this.menu = document.createElement("ha-dropdown");
+    this.menu.placement = "bottom";
+    this.trigger = document.createElement("button");
+    this.trigger.type = "button";
+    this.trigger.slot = "trigger";
+    this.field = document.createElement("span");
+    this.field.className = "field";
+    this.label = document.createElement("span");
+    this.label.className = "label";
+    this.value = document.createElement("span");
+    this.value.className = "value";
+    this.field.append(this.label, this.value);
+    this.arrow = document.createElement("ha-icon");
+    this.arrow.setAttribute("icon", "mdi:menu-down");
+    this.arrow.setAttribute("aria-hidden", "true");
+    this.message = document.createElement("div");
+    this.message.setAttribute("role", "status");
+    this.menu.addEventListener("wa-show", () => {
+      this.menu.style.setProperty("--activity-width", this.trigger.offsetWidth + "px");
+    });
+    this.menu.addEventListener("wa-select", event => {
+      event.stopPropagation();
+      this.select(event.detail?.item);
+    });
+    root.append(this.menu, this.message);
+  }
+
+  connectedCallback() {
+    for (const key of ["hass", "stateObj", "entry", "editMode", "data"]) {
+      if (Object.hasOwn(this, key)) {
+        const value = this[key];
+        delete this[key];
+        this[key] = value;
+      }
+    }
+  }
+
+  set hass(value) {
+    this.ha = value;
+    if (this.native) this.native.hass = value;
+    else this.refresh();
+  }
+
+  set entry(value) { if (this.native) this.native.entry = value; }
+  set editMode(value) { if (this.native) this.native.editMode = value; }
+  set data(value) { if (this.native) this.native.data = value; }
+
+  set stateObj(value) {
+    if (this.native) {
+      const attributes = {...value?.attributes};
+      delete attributes.custom_ui_more_info;
+      this.native.stateObj = value && {...value, attributes};
+      return;
+    }
+    this.remote = value;
+    this.refresh();
+  }
+
+  refresh() {
+    const id = this.remote?.entity_id;
+    const live = this.ha?.states?.[id];
+    const entity = this.ha?.entities?.[id];
+    const attrs = this.remote?.attributes;
+    const de = (this.ha?.language || "").startsWith("de");
+    const label = this.ha?.localize?.("ui.dialogs.more_info_control.remote.activity") ||
+      (de ? "Aktuelle Aktivität" : "Current activity");
+    if (this.label.textContent !== label) this.label.textContent = label;
+    const current = attrs?.current_activity || "";
+    const available = id?.startsWith("remote.") && entity?.platform === DOMAIN && entity.device_id &&
+      live?.entity_id === id && ["on", "off"].includes(live.state) &&
+      ["on", "off"].includes(this.remote.state);
+    if (id !== this.entityId || entity?.device_id !== this.device) {
+      this.entityId = id;
+      this.device = entity?.device_id;
+      this.pending = null;
+      this.message.textContent = "";
+      this.trigger.removeAttribute("aria-busy");
+      this.menu.open = false;
+    }
+    if (this.lastState !== this.remote || this.lastDevice !== this.device) {
+      this.lastState = this.remote;
+      this.lastDevice = this.device;
+      const icons = attrs?.activity_icons;
+      const names = Array.isArray(attrs?.activity_list)
+        ? attrs.activity_list.filter(name => typeof name === "string" && name.trim()) : [];
+      const key = JSON.stringify([id, this.device, names.map(name => [name, icons?.[name]])]);
+      if (this.key !== key) {
+        this.key = key;
+        this.items = names.map(name => {
+          const item = document.createElement("ha-dropdown-item");
+          item.value = name;
+          item.textContent = name;
+          const img = activityLogo(icons, name);
+          if (img) {
+            img.slot = "icon";
+            item.append(img);
+          }
+          return item;
+        });
+        this.menu.replaceChildren(this.trigger, ...this.items);
+      }
+      for (const item of this.items) item.selected = item.value === current;
+      const url = current && icons?.[current];
+      if (this.current !== current || this.url !== url) {
+        this.current = current;
+        this.url = url;
+        const img = current && activityLogo(icons, current);
+        this.trigger.replaceChildren(...(img ? [img] : []), this.field, this.arrow);
+        this.message.textContent = "";
+      }
+    }
+    const value = current || (de ? "Aktivität auswählen" : "Select activity");
+    if (this.value.textContent !== value) this.value.textContent = value;
+    this.menu.hidden = !this.items?.length && !current;
+    this.trigger.disabled = !available || !this.items?.length;
+    if (this.trigger.disabled) this.menu.open = false;
+  }
+
+  async select(item) {
+    const id = this.entityId;
+    const live = this.ha?.states?.[id];
+    const entity = this.ha?.entities?.[id];
+    const attrs = live?.attributes;
+    const activity = item?.value;
+    if (!this.isConnected || this.pending || this.trigger.disabled || !this.items?.includes(item) ||
+        !id?.startsWith("remote.") || entity?.platform !== DOMAIN || !this.device ||
+        entity.device_id !== this.device || live?.entity_id !== id ||
+        !["on", "off"].includes(live.state) || !Array.isArray(attrs?.activity_list) ||
+        !attrs.activity_list.includes(activity) || activity === attrs.current_activity) return;
+    this.pending = item;
+    this.trigger.setAttribute("aria-busy", "true");
+    this.message.textContent = "";
+    try {
+      await this.ha.callService("remote", "turn_on", {entity_id: id, activity});
+    } catch {
+      if (this.pending === item && this.isConnected) {
+        this.message.textContent = this.ha.language?.startsWith("de") ?
+          "Aktivität konnte nicht gestartet werden." : "Could not start this activity.";
+      }
+    } finally {
+      if (this.pending === item) {
+        this.trigger.removeAttribute("aria-busy");
+        this.pending = null;
+      }
+    }
+  }
+}
+
+if (!customElements.get(ACTIVITY_TAG)) customElements.define(ACTIVITY_TAG, TVActivities);
