@@ -10,6 +10,6 @@
   "integration_type": "device",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/einfall/ha-android-media-session/issues",
-  "requirements": ["adb-shell[async]==0.4.4"],
+  "requirements": ["adb-shell[async]>=0.4.4"],
   "version": "2.0.0"
 }
