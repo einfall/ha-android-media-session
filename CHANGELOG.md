@@ -1,3 +1,8 @@
+## 2.2.0
+
+- Open the TV's media player in Home Assistant to use the directional pad, OK, Back, Home, Menu, volume and mute alongside the existing controls. The integration loads the remote automatically on frontends that support `custom_ui_more_info`.
+- Restart Core after updating, then reload Home Assistant in your browser or reopen the Companion app. The separate dashboard card remains optional and unchanged.
+
 ## 2.1.0
 
 - Set up each TV in a single form. The integration connects directly over ADB, generates its own key for new TVs and provides its own remote entity.

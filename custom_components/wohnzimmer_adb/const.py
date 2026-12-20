@@ -1,6 +1,7 @@
 """Local, fixed Android commands. Never execute arbitrary user input."""
 
 DOMAIN = "wohnzimmer_adb"
+DATA_MORE_INFO = f"{DOMAIN}_more_info"
 POLL_COMMAND = (
     "cat /proc/uptime; dumpsys media_session | grep -Ei 'Sessions Stack|Media button session|"
     "^[[:space:]]*(package=|active=|state=PlaybackState|metadata:|metadata=|android.media.metadata.|"

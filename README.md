@@ -4,7 +4,7 @@ See what is playing on an Android TV or Google TV, which app is open and which H
 
 [Open in Home Assistant Marketplace or HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=einfall&repository=ha-android-media-session&category=integration) · [Deutsche Anleitung](README.de.md) · [Report an issue](https://github.com/einfall/ha-android-media-session/issues)
 
-Version 2.1 connects directly to each TV over ADB and creates its own media player and remote. No other Home Assistant integration is required.
+The integration connects directly to each TV over ADB and creates its own media player and remote. No other TV integration is required.
 
 [Setup](#setup) · [Upgrading](#upgrading)
 
@@ -31,11 +31,17 @@ Version 2.1 connects directly to each TV over ADB and creates its own media play
 
 Optionally select the manufacturer's media player for input selection and a speaker such as Sonos for volume and mute. Volume commands always go to the selected speaker, even if it is playing something else. If the TV disables ADB in standby, you can enter its MAC address for Wake-on-LAN. Waking depends on the network and TV firmware.
 
+### Remote in the media player
+
+On the TV's device page, open the **media player** under **Controls**. Version 2.2 adds a directional pad with **OK**, **Back**, **Home**, **Menu**, **Volume +**, **Mute** and **Volume −** alongside the usual playback controls, artwork and source selector.
+
+The integration registers the local JavaScript module automatically. No dashboard card is required. The extra buttons use `custom_ui_more_info`, whose support depends on the Home Assistant frontend version.
+
 ### Upgrading
 
-Update the integration and restart Core. **Direct connections from 2.0** keep their selected key and entity IDs.
+Update the integration, restart Core and reload Home Assistant in your browser or reopen the Companion app. **Direct connections from 2.0 and 2.1** keep their selected key and entity IDs.
 
-**Version 1.x and bridged connections from 2.0** require manual reconfiguration. Version 2.1 no longer uses a bridge. It does not switch or remove entries automatically.
+**Version 1.x and bridged connections from 2.0** require manual reconfiguration. Bridge support ended in version 2.1. The integration does not switch or remove entries automatically.
 
 1. Check scripts, automations and dashboards that use the old ADB entities or actions. Move those references to this integration's player and remote where possible.
 2. Disable only this TV's original **Android Debug Bridge** entry to avoid competing connections.

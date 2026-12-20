@@ -5,6 +5,7 @@ from homeassistant.components.media_player import (
     MediaPlayerState as S,
 )
 
+from .const import DATA_MORE_INFO
 from .coordinator import TVEntity
 
 PARALLEL_UPDATES = 0
@@ -16,12 +17,15 @@ STATES = {
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities([TVPlayer(entry.runtime_data, "player")])
+    player = TVPlayer(entry.runtime_data, "player")
+    player.more_info = hass.data.get(DATA_MORE_INFO)
+    async_add_entities([player])
 
 
 class TVPlayer(TVEntity, MediaPlayerEntity):
     """Expose native HA transport and audio controls."""
 
+    more_info: str | None = None
     _attr_device_class = MediaPlayerDeviceClass.TV
     _attr_supported_features = (
         F.TURN_ON | F.TURN_OFF | F.PAUSE | F.PLAY | F.STOP | F.NEXT_TRACK |
@@ -119,6 +123,8 @@ class TVPlayer(TVEntity, MediaPlayerEntity):
         if data.get("artwork_type"):
             fields["artwork_type"] = data["artwork_type"]
         fields["connection_mode"] = "direct"
+        if self.more_info:
+            fields["custom_ui_more_info"] = self.more_info
         fields["volume_source"] = ("direct" if self.coordinator.direct_audio
                                    else self.coordinator.target("audio_player"))
         return fields

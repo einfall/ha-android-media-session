@@ -2,7 +2,7 @@
 
 Die Integration zeigt die laufende App, den Medientitel und den aktiven HDMI-Eingang in Home Assistant an. Über die Fernbedienung steuerst du Wiedergabe, Navigation und Ton.
 
-Version 2.1 verbindet sich per ADB direkt mit jedem Fernseher und legt einen eigenen Mediaplayer und eine Fernbedienung an. Du brauchst keine weitere Home-Assistant-Integration.
+Die Integration verbindet sich per ADB direkt mit jedem Fernseher und legt einen eigenen Mediaplayer und eine Fernbedienung an. Du brauchst keine weitere TV-Integration.
 
 [Einrichtung](#einrichtung) · [Umstieg](#umstieg)
 
@@ -29,11 +29,17 @@ Version 2.1 verbindet sich per ADB direkt mit jedem Fernseher und legt einen eig
 
 Optional kannst du den TV-Medienplayer des Herstellers für die Eingangswahl und einen Lautsprecher wie Sonos für Lautstärke und Stummschaltung zuordnen. Der gewählte Lautsprecher wird auch dann geregelt, wenn er gerade eine andere Quelle abspielt. Schaltet der Fernseher ADB im Standby ab, kannst du seine MAC-Adresse für Wake-on-LAN hinterlegen. Ob er sich damit einschalten lässt, hängt von Netzwerk und Firmware ab.
 
+### Fernbedienung im Mediaplayer
+
+Öffne auf der Geräteseite des Fernsehers unter **Steuerung** den **Mediaplayer**. Ab Version 2.2 findest du dort ein Steuerkreuz mit **OK** und die Tasten **Zurück**, **Home**, **Menü**, **Lauter**, **Stumm** und **Leiser**. Cover, Wiedergabe und Quellenwahl bleiben im selben Fenster.
+
+Die Integration registriert das lokale JavaScript-Modul automatisch. Du brauchst dafür keine zusätzliche Dashboard-Karte. Ob die Tasten angezeigt werden, hängt davon ab, ob deine Home-Assistant-Oberfläche `custom_ui_more_info` unterstützt.
+
 ### Umstieg
 
-Aktualisiere die Integration und starte Core neu. **Direkte Verbindungen aus Version 2.0** behalten ihren gewählten Schlüssel und ihre Entitäts-IDs.
+Aktualisiere die Integration und starte Core neu. Lade danach Home Assistant im Browser neu oder öffne die Companion App erneut. **Direkte Verbindungen aus den Versionen 2.0 und 2.1** behalten ihren gewählten Schlüssel und ihre Entitäts-IDs.
 
-**Einträge aus Version 1.x und Verbindungen über die ADB-Integration aus Version 2.0** musst du manuell umstellen. Version 2.1 unterstützt ausschließlich direkte Verbindungen. Sie stellt keine Einträge automatisch um und löscht sie auch nicht.
+**Einträge aus Version 1.x und Verbindungen über die ADB-Integration aus Version 2.0** musst du manuell umstellen. Seit Version 2.1 unterstützt die Integration ausschließlich direkte Verbindungen. Sie stellt keine Einträge automatisch um und löscht sie auch nicht.
 
 1. Prüfe, welche Skripte, Automationen und Dashboards noch Entitäten oder Aktionen der bisherigen ADB-Integration verwenden. Stelle sie nach Möglichkeit auf den Player und die Fernbedienung dieser Integration um.
 2. Deaktiviere nur den Eintrag dieses Fernsehers unter **Android Debug Bridge**, damit keine zwei Verbindungen konkurrieren.

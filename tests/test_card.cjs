@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+require("./test_popup.cjs");
 
 // Model only DOM operations used by this card. Reject HTML writes on dynamic nodes.
 class Element {

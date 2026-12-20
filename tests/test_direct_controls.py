@@ -70,6 +70,19 @@ class DirectControls(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.shell.await_count, 4)
         self.hass.services.async_call.assert_not_called()
 
+    async def test_more_info_only_when_module_registered(self):
+        await self.poll(_ACTIVE, _INFO, _SESSION)
+        self.entry.runtime_data = self.tv
+        self.hass.data = {}
+        players = []
+        await media_player.async_setup_entry(self.hass, self.entry, players.extend)
+        self.assertNotIn("custom_ui_more_info", players[0].extra_state_attributes)
+        self.hass.data[media_player.DATA_MORE_INFO] = "wohnzimmer-adb-more-info"
+        await media_player.async_setup_entry(self.hass, self.entry, players.extend)
+        attrs = players[1].extra_state_attributes
+        self.assertEqual(attrs["custom_ui_more_info"], "wohnzimmer-adb-more-info")
+        self.assertEqual(attrs["connection_mode"], "direct")
+
     async def test_commands_use_own_connection(self):
         await self.poll(_ACTIVE, _INFO, _SESSION)
         self.shell.reset_mock()
