@@ -47,7 +47,9 @@ The player attribute `launchable_apps` lists the package, display name and local
 
 On Android TV and Google TV, the **App** sensor and the media player show the active app's icon. When a programme image, channel logo or wallpaper is available, the app icon appears next to the app name above the directional pad. Otherwise the player uses the icon as the main image. HDMI keeps its own device artwork.
 
-The [local catalogue](custom_components/wohnzimmer_adb/app_logo.py) includes 43 icons, including Fire TV, Google TV, YouTube, Netflix, Prime Video, Disney+, iTV and Luma Dock. The Fire TV home screen appears as **Fire TV**. The player attribute `app_icon` contains a local path and is omitted on HDMI, in standby and for unknown apps. There are no online icon requests.
+The [local catalogue](custom_components/wohnzimmer_adb/app_logo.py) includes 50 icons. It covers waipu.tv, Disney+, HBO, HBO Max, Prime Video, Amazon Music, Apple TV, TiviMate, Paramount+, Netflix, YouTube, iTV, Luma Dock and Google TV. The Fire TV home screen appears as **Fire TV**. Each remote only shows apps detected on its own device.
+
+The player attribute `app_icon` contains a local path and is omitted on HDMI, in standby and for unknown apps. There are no online icon requests.
 
 ### Upgrading
 

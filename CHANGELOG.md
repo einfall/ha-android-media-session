@@ -1,3 +1,9 @@
+## 2.4.2
+
+- Add HBO Max, HBO, DAZN, F1 TV, RTL+, Zattoo and discovery+ to the local icon catalogue.
+- Recognize more Amazon Music, Disney+, Apple TV and Paramount+ packages on Android and Fire TV. Use the Apple TV app logo.
+- Use the same icon for an installed app in the remote, the foreground app sensor and the media player. Programme artwork still takes precedence.
+
 ## 2.4.1
 
 - Start the activity advertised by each installed app. The default launcher tile now sends Home.
