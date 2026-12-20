@@ -2,9 +2,9 @@
 
 Die Integration zeigt die laufende App, den Medientitel und den aktiven HDMI-Eingang in Home Assistant an. Über die Fernbedienung steuerst du Wiedergabe, Navigation und Ton.
 
-Ab Version 2.0 kannst du jeden Fernseher direkt verbinden. Die Integrationen Android Debug Bridge und Android TV Remote brauchst du dafür nicht.
+Version 2.1 verbindet sich per ADB direkt mit jedem Fernseher und legt einen eigenen Mediaplayer und eine Fernbedienung an. Du brauchst keine weitere Home-Assistant-Integration.
 
-[Einrichtung](#einrichtung) · [Umstieg von 1.x](#umstieg-von-1x)
+[Einrichtung](#einrichtung) · [Umstieg](#umstieg)
 
 <p align="center">
   <a href="https://github.com/einfall/ha-android-media-session/blob/main/docs/android-tv-device.png">
@@ -22,29 +22,32 @@ Ab Version 2.0 kannst du jeden Fernseher direkt verbinden. Die Integrationen And
 
 ## Einrichtung
 
-1. Aktiviere am Fernseher das Netzwerk-Debugging. Der Direktmodus nutzt `adb-shell[async]` über TCP, meist auf Port `5555`. Die Verbindung ist unverschlüsselt. Nutze sie nur in einem vertrauenswürdigen Heimnetz und gib den Port nicht im Internet frei. Die separate TLS-Kopplung von Android mit Zahlencode wird nicht unterstützt. Weitere Hinweise findest du in der [ADB-Anleitung](https://www.home-assistant.io/integrations/androidtv/).
+1. Schalte den Fernseher ein und aktiviere das Netzwerk-Debugging. Die Integration nutzt `adb-shell[async]` über TCP, meist auf Port `5555`. Die Verbindung ist unverschlüsselt. Nutze sie nur in einem vertrauenswürdigen Heimnetz und gib den Port nicht im Internet frei. Die separate TLS-Kopplung von Android mit Zahlencode wird nicht unterstützt.
 2. [Öffne das Repository im Marktplatz oder in HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=einfall&repository=ha-android-media-session&category=integration). Alternativ kannst du `https://github.com/einfall/ha-android-media-session` als benutzerdefiniertes Repository vom Typ **Integration** hinzufügen. Installiere die Integration und starte Home Assistant Core neu. Für eine manuelle Installation kopierst du `custom_components/wohnzimmer_adb` in den entsprechenden Ordner im Konfigurationsverzeichnis.
-3. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen**. Wähle **Android TV – MediaSession & Remote** und dann **Direkt über ADB**. Gib dem Fernseher einen Namen und trage seine IP-Adresse oder seinen Hostnamen sowie den ADB-Port ein. Bestätige die Verbindung am Fernseher. Die Integration erzeugt lokal einen privaten Schlüssel und verbindet sich nach einem Abbruch automatisch neu. Wiederhole die Einrichtung für jeden Fernseher.
+3. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen**. Wähle **Android TV – MediaSession & Remote**. Gib dem Fernseher einen Namen und trage seine IP-Adresse oder seinen Hostnamen sowie den ADB-Port ein. Alle optionalen Felder kannst du leer lassen.
+4. Sende das Formular ab und bestätige die Verbindungsanfrage, falls sie am Fernseher erscheint. Die Integration erzeugt lokal ihren eigenen ADB-Schlüssel und verbindet sich nach einem Abbruch automatisch neu. Wiederhole die Einrichtung für jeden Fernseher.
 
 Optional kannst du den TV-Medienplayer des Herstellers für die Eingangswahl und einen Lautsprecher wie Sonos für Lautstärke und Stummschaltung zuordnen. Der gewählte Lautsprecher wird auch dann geregelt, wenn er gerade eine andere Quelle abspielt. Schaltet der Fernseher ADB im Standby ab, kannst du seine MAC-Adresse für Wake-on-LAN hinterlegen. Ob er sich damit einschalten lässt, hängt von Netzwerk und Firmware ab.
 
-### Umstieg von 1.x
+### Umstieg
 
-Aktualisiere die Integration und starte Core neu. Bestehende Einträge verwenden weiterhin Android Debug Bridge und gegebenenfalls Android TV Remote. Der Wechsel ist optional.
+Aktualisiere die Integration und starte Core neu. **Direkte Verbindungen aus Version 2.0** behalten ihren gewählten Schlüssel und ihre Entitäts-IDs.
 
-1. Prüfe, welche Skripte, Automationen und Dashboards noch Entitäten oder Aktionen der bisherigen ADB-Integration verwenden. Stelle sie nach Möglichkeit auf den neuen Player und die Fernbedienung um.
-2. Deaktiviere nur den Eintrag dieses Fernsehers unter **Android Debug Bridge**, damit keine zwei Verbindungen konkurrieren. Behalte ihn für den Rückwechsel.
-3. Wähle beim bestehenden Eintrag von **MediaSession & Remote** die Option **Neu konfigurieren** und wechsle zur direkten Verbindung. Prüfe Adresse und Port. Hast du bisher den Standardschlüssel von Home Assistant verwendet, kannst du `androidtv_adbkey` weiterverwenden. Andernfalls bestätige den neuen Schlüssel am TV.
+**Einträge aus Version 1.x und Verbindungen über die ADB-Integration aus Version 2.0** musst du manuell umstellen. Version 2.1 unterstützt ausschließlich direkte Verbindungen. Sie stellt keine Einträge automatisch um und löscht sie auch nicht.
 
-Die Entitäts-IDs der Integration und der interne Name `wohnzimmer_adb` bleiben erhalten. Für den Rückwechsel aktivierst du den ursprünglichen ADB-Eintrag wieder und wählst ihn beim erneuten Konfigurieren von MediaSession & Remote aus.
+1. Prüfe, welche Skripte, Automationen und Dashboards noch Entitäten oder Aktionen der bisherigen ADB-Integration verwenden. Stelle sie nach Möglichkeit auf den Player und die Fernbedienung dieser Integration um.
+2. Deaktiviere nur den Eintrag dieses Fernsehers unter **Android Debug Bridge**, damit keine zwei Verbindungen konkurrieren.
+3. Wähle beim bestehenden Eintrag von **MediaSession & Remote** die Option **Neu konfigurieren**. Gib die Adresse und den ADB-Port ein und bestätige den neuen Schlüssel am TV.
 
-### Diagnose im Direktmodus
+Beim Neukonfigurieren bleiben die Entitäts-IDs und der interne Name `wohnzimmer_adb` erhalten. Wenn du den TV entfernst und wieder hinzufügst, legt Home Assistant ein neues Gerät an. Prüfe danach die Entitäts-IDs in deinen Dashboards und Automationen.
+
+### Diagnose
 
 Die Geräteseite zeigt ADB-Verbindungsstatus, letzte Verbindung, Hersteller, Modell, Android-Version, Netzwerkschnittstelle und letzten Systemstart. Der standardmäßig deaktivierte Sensor **Installierte Apps** zählt die Pakete und listet sie im Attribut `packages` auf.
 
 ## Aktive Quelle
 
-Im Direktmodus startet `media_player.select_source` eine App über ihren bekannten Namen oder die Paket-ID. Ein vorangestelltes `!` beendet eine installierte, unterstützte Streaming-App, zum Beispiel `!com.netflix.ninja`. Für gemeldete Eingänge von HDMI 1 bis 4 ohne passende Herstellerquelle sendet die Integration die jeweilige HDMI-Taste. Manche Fernseher ignorieren diese Tasten.
+Mit `media_player.select_source` startest du eine App über ihren bekannten Namen oder die Paket-ID. Ein vorangestelltes `!` beendet eine installierte, unterstützte Streaming-App, zum Beispiel `!com.netflix.ninja`. Für gemeldete Eingänge von HDMI 1 bis 4 ohne passende Herstellerquelle sendet die Integration die jeweilige HDMI-Taste. Manche Fernseher ignorieren diese Tasten.
 
 Bei einem erkannten Eingang zeigt der Player zum Beispiel **HDMI 1**. Die Attribute `hdmi_input` und `hdmi_port` enthalten die Bezeichnung und die Nummer. Der Sensor **Aktive Quelle** lässt sich in Automationen verwenden. **App** liefert weiterhin den Namen der Android-App. Die ursprünglichen Sitzungsdaten bleiben unter `session_*` verfügbar.
 

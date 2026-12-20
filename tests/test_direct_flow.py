@@ -27,21 +27,18 @@ def _load():
     helpers.config_validation = SimpleNamespace(port=int)
     helpers.entity_registry = SimpleNamespace(async_get=lambda hass: hass.registry)
     helpers.selector = SimpleNamespace(
-        EntitySelector=dict, EntitySelectorConfig=dict, SelectSelector=dict, SelectSelectorConfig=dict
+        EntitySelector=dict, EntitySelectorConfig=dict
     )
     with patch.dict(sys.modules, modules):
         return importlib.import_module("flow_test.config_flow")
 
 
 flow = _load()
-DIRECT = {"host": "TV.Example.", "port": 5555, "use_ha_key": False, "name": " TV "}
-LEGACY = {"name": "TV", "adb_player": "media_player.tv", "tv_remote": "remote.tv"}
+DIRECT = {"host": "TV.Example.", "port": 5555, "name": " TV "}
 
 
 def entity(platform, entity_id, uid):
-    return SimpleNamespace(
-        platform=platform, entity_id=entity_id, id=uid, disabled_by=None, config_entry_id=platform
-    )
+    return SimpleNamespace(platform=platform, entity_id=entity_id, id=uid, disabled_by=None)
 
 
 class DirectFlowTests(unittest.IsolatedAsyncioTestCase):
@@ -49,28 +46,29 @@ class DirectFlowTests(unittest.IsolatedAsyncioTestCase):
         self.tv = flow.TVFlow()
         self.entry = SimpleNamespace(
             title="TV", unique_id="original", data={
-                **LEGACY, "adb_entry": "androidtv", "adb_player_registry_id": "adb",
-                "tv_remote_registry_id": "remote", "audio_player": "media_player.old",
-                "audio_player_registry_id": "sound",
+                "name": "TV", "adb_entry": "androidtv", "adb_player": "media_player.tv",
+                "tv_remote": "remote.tv", "audio_player": "media_player.old",
+                "audio_player_registry_id": "sound", "tv_player": "media_player.panel",
             },
         )
-        self.source = SimpleNamespace(data={"host": "tv.example", "port": 5555})
         records = [
             entity("androidtv", "media_player.tv", "adb"),
-            entity("androidtv_remote", "remote.tv", "remote"),
+            entity("androidtv_remote", "media_player.remote", "remote"),
             entity("sonos", "media_player.sound", "sound"),
+            entity("philips_js", "media_player.panel", "panel"),
             entity("wohnzimmer_adb", "media_player.self", "loop"),
         ]
         self.items = {key: item for item in records for key in (item.id, item.entity_id)}
         self.stock = []
         self.tv.hass = SimpleNamespace(
-            config_entries=SimpleNamespace(
-                async_get_entry=lambda key: self.source if key == "androidtv" else None,
-                async_entries=Mock(return_value=self.stock),
+            config_entries=SimpleNamespace(async_entries=Mock(return_value=self.stock)),
+            registry=SimpleNamespace(
+                async_get=self.items.get, entities={e.entity_id: e for e in records}
             ),
-            registry=SimpleNamespace(async_get=self.items.get),
         )
+        self.tv.context = {}
         self.tv._async_current_entries = Mock(return_value=[])
+        self.tv._async_in_progress = Mock(return_value=[])
         self.tv._get_reconfigure_entry = lambda: self.entry
         self.tv.async_create_entry = Mock(side_effect=lambda **kwargs: kwargs)
         self.tv.async_update_reload_and_abort = Mock(side_effect=lambda entry, **kwargs: kwargs)
@@ -85,84 +83,98 @@ class DirectFlowTests(unittest.IsolatedAsyncioTestCase):
         stub.start()
         self.addCleanup(stub.stop)
 
-    async def test_direct_without_any_bridge(self):
-        self.assertEqual((await self.tv.async_step_user())["step_id"], "user")
-        form = await self.tv.async_step_user({"mode": "direct"})
-        self.assertNotIn("adb_player", form["data_schema"][0])
-        result = await self.tv.async_step_direct({**DIRECT, "wake_mac": "02-00-00-00-00-0b"})
+    async def test_one_step_standalone_setup(self):
+        form = await self.tv.async_step_user()
+        self.assertEqual(form["step_id"], "user")
+        schema, suggested = form["data_schema"]
+        self.assertEqual(list(schema), [
+            "name", "host", "port", "wake_mac", "tv_player", "audio_player",
+        ])
+        self.assertEqual(suggested, {})
+        for key in ("tv_player", "audio_player"):
+            self.assertCountEqual(schema[key]["exclude_entities"], [
+                "media_player.tv", "media_player.remote", "media_player.self",
+            ])
+        result = await self.tv.async_step_user({**DIRECT, "wake_mac": "02-00-00-00-00-0b"})
         self.assertEqual(result["title"], "TV")
-        self.assertEqual(result["data"]["mode"], "direct")
-        self.assertEqual(result["data"]["wake_mac"], "02:00:00:00:00:0B")
-        self.assertNotIn("legacy", result["data"])
-        self.factory.assert_called_once_with(self.tv.hass, "tv.example", 5555, use_ha_key=False)
+        self.assertEqual(result["data"], {
+            "host": "tv.example", "name": "TV", "port": 5555, "mode": "direct",
+            "wake_mac": "02:00:00:00:00:0B",
+        })
+        self.factory.assert_called_once_with(self.tv.hass, "tv.example", 5555)
         self.probe.connect.assert_awaited_once()
         self.probe.close.assert_awaited_once()
 
-    async def test_switch_and_restore_with_same_identity(self):
+    async def test_convert_old_entry_without_importing_old_connection(self):
         self.tv._async_current_entries.return_value = [self.entry]
-        initial = await self.tv.async_step_reconfigure()
-        self.assertEqual(initial["step_id"], "reconfigure")
-        form = await self.tv.async_step_reconfigure({"mode": "direct"})
+        form = await self.tv.async_step_reconfigure()
+        self.assertEqual(form["step_id"], "reconfigure")
         suggested = form["data_schema"][1]
-        self.assertEqual(suggested["host"], "tv.example")
-        self.assertEqual(suggested["port"], 5555)
-        self.assertTrue(suggested["use_ha_key"])
-        self.assertEqual(suggested["audio_player"], "media_player.sound")
-        self.items["adb"].disabled_by = "config_entry"
-        result = await self.tv.async_step_direct({
-            **DIRECT, "use_ha_key": True, "audio_player": "media_player.sound"
+        self.assertEqual(suggested, {
+            "name": "TV", "audio_player": "media_player.sound", "tv_player": "media_player.panel"
         })
+        result = await self.tv.async_step_reconfigure({**DIRECT, **suggested})
         data = result["data"]
-        self.assertNotIn("adb_entry", data)
-        self.assertNotIn("tv_remote", data)
+        self.assertEqual(data["mode"], "direct")
+        for key in ("adb_entry", "tv_remote", "adb_player", "use_ha_key", "legacy"):
+            self.assertNotIn(key, data)
         self.assertEqual(data["audio_player_registry_id"], "sound")
-        self.assertEqual(data["legacy"]["adb_entry"], "androidtv")
-        self.assertEqual(data["legacy"]["tv_remote_registry_id"], "remote")
+        self.assertEqual(data["tv_player_registry_id"], "panel")
         self.tv.async_update_reload_and_abort.assert_called_once_with(
             self.entry, title="TV", data=data
         )
-        self.entry.data = data
-        self.factory.reset_mock()
-        updated = await self.tv.async_step_direct({**DIRECT, "use_ha_key": True})
-        self.assertNotIn("audio_player_registry_id", updated["data"])
-        self.entry.data = updated["data"]
-        back = await self.tv.async_step_reconfigure({"mode": "legacy"})
-        self.assertEqual(back["data_schema"][1]["adb_player"], LEGACY["adb_player"])
-        restored = await self.tv.async_step_legacy(LEGACY)
-        self.assertEqual(restored["data"]["adb_entry"], "androidtv")
-        self.assertEqual(restored["data"]["tv_remote_registry_id"], "remote")
-        self.assertNotIn("host", restored["data"])
-        self.factory.assert_not_called()
+        self.probe.connect.assert_awaited_once()
         self.tv.async_set_unique_id.assert_not_awaited()
         self.tv.async_create_entry.assert_not_called()
 
-    async def test_legacy_and_conflict_guard(self):
-        self.stock.append(self.source)
-        result = await self.tv.async_step_direct(DIRECT)
+    async def test_existing_endpoint_keeps_key_and_never_opens_duplicate_socket(self):
+        self.entry.data = {
+            **DIRECT, "mode": "direct", "host": "tv.example", "use_ha_key": True,
+            "legacy": {"tv_remote": "remote.tv"}, "wake_mac": "02:00:00:00:00:0B",
+        }
+        self.tv._async_current_entries.return_value = [self.entry]
+        suggested = (await self.tv.async_step_reconfigure())["data_schema"][1]
+        self.assertEqual(suggested, {
+            "name": "TV", "host": "tv.example", "port": 5555, "wake_mac": "02:00:00:00:00:0B"
+        })
+        updated = await self.tv.async_step_reconfigure(DIRECT)
+        self.assertTrue(updated["data"]["use_ha_key"])
+        self.assertNotIn("legacy", updated["data"])
+        self.assertNotIn("wake_mac", updated["data"])
+        self.factory.assert_not_called()
+        changed = await self.tv.async_step_reconfigure({**DIRECT, "host": "new.example"})
+        self.assertNotIn("use_ha_key", changed["data"])
+        self.factory.assert_called_once_with(self.tv.hass, "new.example", 5555)
+
+    async def test_conflict_guard(self):
+        self.stock.append(SimpleNamespace(data={"host": "tv.example", "port": 5555}))
+        result = await self.tv.async_step_user(DIRECT)
         self.assertEqual(result["errors"]["base"], "adb_in_use")
         self.tv.hass.config_entries.async_entries.assert_called_once_with(
             "androidtv", include_ignore=False, include_disabled=False
         )
         self.factory.assert_not_called()
-        self.assertEqual((await self.tv.async_step_user({"mode": "legacy"}))["step_id"], "legacy")
-        legacy = await self.tv.async_step_legacy(LEGACY)
-        self.assertEqual(legacy["data"]["adb_entry"], "androidtv")
-        self.tv.async_set_unique_id.assert_awaited_once_with("androidtv")
 
     async def test_duplicate_address_rejected_before_probe(self):
         self.entry.data = {**DIRECT, "mode": "direct", "host": "tv.example"}
         self.tv._async_current_entries.return_value = [self.entry]
-        for result in (await self.tv.async_step_direct(DIRECT), await self.tv.async_step_legacy(LEGACY)):
-            self.assertEqual(result["reason"], "already_configured")
+        self.assertEqual((await self.tv.async_step_user(DIRECT))["reason"], "already_configured")
+        self.tv._async_current_entries.return_value = []
+        self.tv._async_in_progress.return_value = [{"flow_id": "earlier"}]
+        result = await self.tv.async_step_user(DIRECT)
+        self.assertEqual(result["reason"], "already_in_progress")
+        self.tv._async_in_progress.assert_called_once_with(
+            include_uninitialized=True, match_context={"adb_endpoint": "[tv.example]:5555"}
+        )
         self.factory.assert_not_called()
 
     async def test_failed_probe_always_closes_and_keeps_old_configuration(self):
-        await self.tv.async_step_reconfigure({"mode": "direct"})
         for reason in ("not_authorized", "cannot_connect", "key_error"):
             self.probe.connect.side_effect = flow.ADBError(reason)
-            form = await self.tv.async_step_direct(DIRECT)
+            form = await self.tv.async_step_reconfigure(DIRECT)
             self.assertEqual(form["errors"]["base"], reason)
             self.assertEqual(form["data_schema"][1], DIRECT)
+            self.assertNotIn("adb_endpoint", self.tv.context)
         self.assertEqual(self.probe.close.await_count, 3)
         self.tv.async_update_reload_and_abort.assert_not_called()
 
@@ -171,7 +183,8 @@ class DirectFlowTests(unittest.IsolatedAsyncioTestCase):
             ("name", " "), ("host", "http://tv/path"), ("host", "999.1.1.1"),
             ("wake_mac", "ff:ff:ff:ff:ff:ff"), ("wake_mac", "not a mac"),
             ("audio_player", "media_player.self"), ("tv_player", "media_player.tv"),
+            ("tv_player", "media_player.remote"), ("audio_player", "media_player.remote"),
         ):
-            result = await self.tv.async_step_direct({**DIRECT, field: value})
+            result = await self.tv.async_step_user({**DIRECT, field: value})
             self.assertIn(field, result["errors"])
         self.factory.assert_not_called()

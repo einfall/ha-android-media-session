@@ -28,7 +28,7 @@ APPS = {
     "com.plexapp.android": "Plex",
 }
 
-# Android TV Remote key name and Android KeyEvent number for direct ADB.
+# Android KeyEvent name and number for direct ADB.
 KEYS = {
     "HOME": ("HOME", 3), "BACK": ("BACK", 4), "MENU": ("MENU", 82),
     "UP": ("DPAD_UP", 19), "DOWN": ("DPAD_DOWN", 20),

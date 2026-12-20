@@ -4,9 +4,9 @@ See what is playing on an Android TV or Google TV, which app is open and which H
 
 [Open in Home Assistant Marketplace or HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=einfall&repository=ha-android-media-session&category=integration) · [Deutsche Anleitung](README.de.md) · [Report an issue](https://github.com/einfall/ha-android-media-session/issues)
 
-Version 2.0 can connect directly to each TV. You can use it without the Android Debug Bridge and Android TV Remote integrations.
+Version 2.1 connects directly to each TV over ADB and creates its own media player and remote. No other Home Assistant integration is required.
 
-[Setup](#setup) · [Upgrading from 1.x](#upgrading-from-1x)
+[Setup](#setup) · [Upgrading](#upgrading)
 
 <p align="center">
   <a href="https://github.com/einfall/ha-android-media-session/blob/main/docs/android-tv-device.png">
@@ -17,28 +17,31 @@ Version 2.0 can connect directly to each TV. You can use it without the Android 
 
 <p align="center">
   <a href="https://github.com/einfall/ha-android-media-session/blob/main/docs/android-tv-remote.png">
-    <img src="https://raw.githubusercontent.com/einfall/ha-android-media-session/main/docs/android-tv-remote.png" width="360" alt="Android TV remote with navigation, volume controls, app shortcuts and an input selector">
+    <img src="https://raw.githubusercontent.com/einfall/ha-android-media-session/main/docs/android-tv-remote.png" width="360" alt="Remote card with navigation, volume controls, app shortcuts and an input selector">
   </a><br>
   <em>The optional remote card shown with sample data for a PlayStation 5 on HDMI 1 and a Sonos Arc.</em>
 </p>
 
 ## Setup
 
-1. Enable network debugging on the TV. Direct mode uses `adb-shell[async]` over TCP, usually on port `5555`. This connection is unencrypted. Use a trusted local network and keep the port off the internet. Android's separate wireless debugging flow with a TLS pairing code is unsupported. See the [ADB setup notes](https://www.home-assistant.io/integrations/androidtv/).
+1. Turn on the TV and enable network debugging. The integration uses `adb-shell[async]` over TCP, usually on port `5555`. This connection is unencrypted. Use a trusted local network and keep the port off the internet. Android's separate wireless debugging flow with a TLS pairing code is unsupported.
 2. Open the installation link above or add `https://github.com/einfall/ha-android-media-session` as a custom repository of type **Integration**. Install **Android TV – MediaSession & Remote** and restart Home Assistant Core. For manual installation, copy `custom_components/wohnzimmer_adb` into the corresponding folder under the Home Assistant configuration directory.
-3. Go to **Settings → Devices & services → Add integration**, select **Android TV – MediaSession & Remote** and choose **Direct ADB**. Enter a name, the TV's IP address or hostname and its ADB port. Approve the connection prompt on the TV. The integration generates a private key locally and reconnects automatically. Repeat for each TV.
+3. Go to **Settings → Devices & services → Add integration** and select **Android TV – MediaSession & Remote**. Enter the TV name, IP address or hostname and ADB port in the form. You can leave all optional fields blank.
+4. Submit the form and approve the connection on the TV if prompted. The integration generates its own ADB key locally and reconnects automatically. Repeat for each TV.
 
 Optionally select the manufacturer's media player for input selection and a speaker such as Sonos for volume and mute. Volume commands always go to the selected speaker, even if it is playing something else. If the TV disables ADB in standby, you can enter its MAC address for Wake-on-LAN. Waking depends on the network and TV firmware.
 
-### Upgrading from 1.x
+### Upgrading
 
-Update the integration and restart Core. Existing entries keep using [Android Debug Bridge](https://www.home-assistant.io/integrations/androidtv/) and, if selected, [Android TV Remote](https://www.home-assistant.io/integrations/androidtv_remote/). You can stay in this mode.
+Update the integration and restart Core. **Direct connections from 2.0** keep their selected key and entity IDs.
 
-1. Before switching, check scripts, automations and dashboards for references to the original ADB entities or actions. Move them to the new player and remote where possible.
-2. Disable only this TV's original Android Debug Bridge entry to avoid competing connections. Keep it for rollback.
-3. Choose **Reconfigure** on the existing **MediaSession & Remote** entry and select direct mode. Check the host and port. If you previously used Home Assistant's default ADB key, you can reuse `androidtv_adbkey` to keep that authorization. Otherwise approve the new key on the TV.
+**Version 1.x and bridged connections from 2.0** require manual reconfiguration. Version 2.1 no longer uses a bridge. It does not switch or remove entries automatically.
 
-Reconfiguring in place preserves the integration's entity IDs and the `wohnzimmer_adb` domain. To switch back, re-enable the original ADB entry and reconfigure the same MediaSession & Remote entry to use it.
+1. Check scripts, automations and dashboards that use the old ADB entities or actions. Move those references to this integration's player and remote where possible.
+2. Disable only this TV's original **Android Debug Bridge** entry to avoid competing connections.
+3. Choose **Reconfigure** on the existing **MediaSession & Remote** entry. Enter the TV's address and ADB port and approve the new key on the TV.
+
+Reconfiguring in place preserves the entity IDs and the `wohnzimmer_adb` domain. Removing and adding a TV creates a new device. Check the entity IDs in your dashboards and automations afterwards.
 
 ## What you get
 
@@ -55,7 +58,7 @@ Reconfiguring in place preserves the integration's entity IDs and the `wohnzimme
 | Senderlogo oder Cover | PlayStation logo for a recognized console, or artwork from compatible iTV sessions |
 | Sendungsbild oder Hintergrund | Programme image, backdrop or Luma Dock wallpaper preview |
 
-In direct mode, diagnostics show ADB connection status, last connection time, manufacturer, model, Android version, network interface and last boot time. Enable **Installierte Apps** to see a package count and the list in its `packages` attribute. This sensor is disabled by default.
+Diagnostics show ADB connection status, last connection time, manufacturer, model, Android version, network interface and last boot time. Enable **Installierte Apps** to see a package count and the list in its `packages` attribute. This sensor is disabled by default.
 
 When HDMI is active, the player exposes `hdmi_input` and the numeric `hdmi_port`. For example, a TV can call HDMI 1 `HW5` internally. The integration checks the main Android TV session and hardware port mapping or an explicit source label. A list of connected cables alone is insufficient. Some televisions expose neither. The original Android metadata remains in the `session_*` attributes. An external streaming stick cannot identify an input selected on a separate TV unless that information is available from the TV.
 
@@ -67,7 +70,7 @@ The input selected on the TV and the power reported by a device are independent.
 
 ### Remote example
 
-In direct mode, use `media_player.select_source` with an app label or package ID to launch it. A leading `!` explicitly stops a supported installed streaming app, for example `!com.netflix.ninja`. For reported HDMI 1–4 inputs without a matching manufacturer source, the integration sends the corresponding HDMI key. Some TVs ignore these keys.
+Use `media_player.select_source` with an app label or package ID to launch it. A leading `!` explicitly stops a supported installed streaming app, for example `!com.netflix.ninja`. For reported HDMI 1–4 inputs without a matching manufacturer source, the integration sends the corresponding HDMI key. Some TVs ignore these keys.
 
 Use the remote entity created by this integration. Replace the example entity ID with yours.
 
@@ -91,7 +94,7 @@ The standard Home Assistant controls work immediately. To add the German remote 
 
 - Session updates normally arrive within 10 seconds. Foreground app and media session can differ. Availability of playback position, duration, artist and titles depends on the app.
 - Android's text-based session report does not include bitmap data. Artwork requires an app that exports compatible files. The optional iTV and Luma Dock bridges read previews exported by those apps over ADB. No APK, provider account or streaming service is included. Missing artwork leaves the image entity unavailable.
-- Only the legacy mode uses Home Assistant's internal ADB client, which may change in a future Core update. The integration polls locally and does not send viewing data to an external service. Home Assistant may store titles and apps in its history.
+- The integration polls locally and does not send viewing data to an external service. Home Assistant may store titles and apps in its history.
 - When filing an issue, include the TV model, Android version, Core version and expected behaviour. Remove private titles, network details, access tokens and stream URLs.
 
 ## Development

@@ -1,4 +1,4 @@
-"""Connect directly to a TV or reuse a Home Assistant ADB entry."""
+"""Set up a standalone, authenticated ADB connection to an Android TV."""
 
 from ipaddress import ip_address
 import re
@@ -16,9 +16,8 @@ from .const import DOMAIN
 from .transport import ADBError, DirectADB, normalize_mac
 
 _PORT = 5555
-_BRIDGE_FIELDS = (
-    "adb_entry", "adb_player", "adb_player_registry_id", "tv_remote", "tv_remote_registry_id"
-)
+_PLAYERS = ("tv_player", "audio_player")
+_EXCLUDED = {DOMAIN, "androidtv", "androidtv_remote"}
 _LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 
 
@@ -42,186 +41,121 @@ def _endpoint(data):
     return _host(data.get("host") or ""), int(data.get("port") or _PORT)
 
 
-def _entity(domain="media_player", integration=None):
-    schema = {"domain": domain}
-    if integration:
-        schema["integration"] = integration
-    return selector.EntitySelector(selector.EntitySelectorConfig(**schema))
+def _valid_player(item):
+    return (item is not None and not item.disabled_by and item.platform not in _EXCLUDED
+            and item.entity_id.startswith("media_player."))
 
 
 class TVFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Keep the original config entry and entity identities on mode changes."""
+    """Configure one TV per endpoint and preserve its identity on reconfiguration."""
 
     VERSION = 1
-    _entry = None
 
     async def async_step_user(self, user_input=None):
-        return await self._choose("user", user_input)
+        return await self._configure("user", user_input)
 
     async def async_step_reconfigure(self, user_input=None):
-        self._entry = self._get_reconfigure_entry()
-        return await self._choose("reconfigure", user_input)
+        return await self._configure("reconfigure", user_input, self._get_reconfigure_entry())
 
-    async def _choose(self, step, user_input):
-        if user_input is not None:
-            if user_input["mode"] == "direct":
-                return await self.async_step_direct()
-            return await self.async_step_legacy()
+    def _defaults(self, entry):
+        """Keep valid optional players, including ones renamed since initial setup."""
+        if entry is None:
+            return {}
+        data = entry.data
+        suggested = {"name": entry.title}
+        if data.get("mode") == "direct":
+            suggested.update({key: data[key] for key in ("host", "port", "wake_mac") if key in data})
+        registry = er.async_get(self.hass)
+        for field in _PLAYERS:
+            if key := data.get(field + "_registry_id") or data.get(field):
+                item = registry.async_get(key)
+                if _valid_player(item):
+                    suggested[field] = item.entity_id
+        return suggested
+
+    def _form(self, step, suggested, errors):
+        exclude = [
+            item.entity_id for item in er.async_get(self.hass).entities.values()
+            if item.platform in _EXCLUDED and item.entity_id.startswith("media_player.")
+        ]
+        fields = {
+            vol.Required("name", default=suggested.get("name", "Android TV Plus")): str,
+            vol.Required("host"): str,
+            vol.Required("port", default=suggested.get("port", _PORT)): cv.port,
+            vol.Optional("wake_mac"): str,
+        }
+        for field in _PLAYERS:
+            fields[vol.Optional(field)] = selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="media_player", exclude_entities=exclude)
+            )
         return self.async_show_form(
             step_id=step,
-            data_schema=vol.Schema({
-                vol.Required("mode", default="direct"): selector.SelectSelector(
-                    selector.SelectSelectorConfig(
-                        options=["direct", "legacy"], translation_key="mode"
-                    )
-                ),
-            }),
-        )
-
-    def _defaults(self):
-        """Resolve the current entity IDs even if entities have been renamed."""
-        if self._entry is None:
-            return {}
-        data = self._entry.data
-        defaults = {**data.get("legacy", {}), **data, "name": self._entry.title}
-        registry = er.async_get(self.hass)
-        for field in ("adb_player", "tv_remote", "tv_player", "audio_player"):
-            if uid := defaults.get(field + "_registry_id"):
-                item = registry.async_get(uid)
-                if item:
-                    defaults[field] = item.entity_id
-                else:
-                    defaults.pop(field, None)
-        if data.get("mode") != "direct" and data.get("adb_entry"):
-            if source := self.hass.config_entries.async_get_entry(data["adb_entry"]):
-                defaults["host"], defaults["port"] = _endpoint(source.data)
-            defaults["use_ha_key"] = True
-        return defaults
-
-    def _validate_common(self, data):
-        errors = {}
-        data["name"] = data["name"].strip()
-        if not data["name"]:
-            errors["name"] = "invalid"
-        registry = er.async_get(self.hass)
-        for field in ("adb_player", "tv_remote", "tv_player", "audio_player"):
-            if not data.get(field):
-                continue
-            item = registry.async_get(data[field])
-            restoring = (
-                field == "adb_player" and self._entry is not None and item
-                and item.disabled_by == "config_entry"
-                and item.id == self._entry.data.get("legacy", {}).get("adb_player_registry_id")
-            )
-            if not item or item.platform == DOMAIN or (item.disabled_by and not restoring):
-                errors[field] = "invalid"
-            elif field == "adb_player" and (
-                item.platform != "androidtv" or not item.config_entry_id
-            ):
-                errors[field] = "invalid"
-            elif field == "tv_remote" and item.platform != "androidtv_remote":
-                errors[field] = "invalid"
-            elif data["mode"] == "direct" and item.platform in ("androidtv", "androidtv_remote"):
-                errors[field] = "invalid_target"
-            else:
-                data[field + "_registry_id"] = item.id
-                if field == "adb_player":
-                    data["adb_entry"] = item.config_entry_id
-        return errors
-
-    def _form(self, mode, user_input, errors):
-        suggested = user_input if user_input is not None else self._defaults()
-        fields = {vol.Required("name", default=suggested.get("name", "Android TV Plus")): str}
-        if mode == "direct":
-            fields.update({
-                vol.Required("host"): str,
-                vol.Required("port", default=suggested.get("port", _PORT)): cv.port,
-                vol.Required("use_ha_key", default=suggested.get("use_ha_key", False)): bool,
-                vol.Optional("wake_mac"): str,
-            })
-        else:
-            fields.update({
-                vol.Required("adb_player"): _entity(integration="androidtv"),
-                vol.Optional("tv_remote"): _entity("remote", "androidtv_remote"),
-            })
-        fields.update({
-            vol.Optional("tv_player"): _entity(),
-            vol.Optional("audio_player"): _entity(),
-        })
-        return self.async_show_form(
-            step_id=mode,
             data_schema=self.add_suggested_values_to_schema(vol.Schema(fields), suggested),
             errors=errors,
         )
 
-    def _others(self):
-        return (entry for entry in self._async_current_entries(include_ignore=False)
-                if entry is not self._entry)
-
-    async def _finish(self, data):
-        if self._entry is not None:
-            return self.async_update_reload_and_abort(
-                self._entry, title=data["name"], data=data
-            )
-        # A configurable network address must not become an entity identifier.
-        await self.async_set_unique_id(data.get("adb_entry") or uuid4().hex)
-        self._abort_if_unique_id_configured()
-        return self.async_create_entry(title=data["name"], data=data)
-
-    async def async_step_legacy(self, user_input=None):
-        errors = {}
-        if user_input is not None:
-            data = {**user_input, "mode": "legacy"}
-            errors = self._validate_common(data)
-            if not errors:
-                source = self.hass.config_entries.async_get_entry(data["adb_entry"])
-                if any(
-                    e.data.get("adb_entry") == data["adb_entry"]
-                    or (source and e.data.get("mode") == "direct"
-                        and _endpoint(e.data) == _endpoint(source.data))
-                    for e in self._others()
-                ):
-                    return self.async_abort(reason="already_configured")
-                return await self._finish(data)
-        return self._form("legacy", user_input, errors)
-
-    async def async_step_direct(self, user_input=None):
+    async def _configure(self, step, user_input, entry=None):
         if user_input is None:
-            return self._form("direct", None, {})
-        data = {**user_input, "mode": "direct"}
-        errors = self._validate_common(data)
-        host, port = _endpoint(data)
+            return self._form(step, self._defaults(entry), {})
+
+        errors = {}
+        host, port = _endpoint(user_input)
+        name = user_input["name"].strip()
+        data = {"name": name, "host": host, "port": port, "mode": "direct"}
+        if not name:
+            errors["name"] = "invalid"
         if not host:
             errors["host"] = "invalid_host"
-        if mac := data.pop("wake_mac", "").strip():
+        if mac := user_input.get("wake_mac", "").strip():
             try:
                 data["wake_mac"] = normalize_mac(mac)
             except ValueError:
                 errors["wake_mac"] = "invalid_mac"
+        registry = er.async_get(self.hass)
+        for field in _PLAYERS:
+            if entity_id := user_input.get(field):
+                item = registry.async_get(entity_id)
+                if not _valid_player(item):
+                    errors[field] = "invalid_target"
+                else:
+                    data[field] = item.entity_id
+                    data[field + "_registry_id"] = item.id
         if errors:
-            return self._form("direct", user_input, errors)
-        data.update(host=host, port=port)
+            return self._form(step, user_input, errors)
+
         endpoint = host, port
-        if any(e.data.get("mode") == "direct" and _endpoint(e.data) == endpoint
-               for e in self._others()):
+        if any(e is not entry and _endpoint(e.data) == endpoint
+               for e in self._async_current_entries(include_ignore=False)):
             return self.async_abort(reason="already_configured")
+        # Never contend with another ADB client for this TV's socket.
         stock = self.hass.config_entries.async_entries(
             "androidtv", include_ignore=False, include_disabled=False
         )
         if any(_endpoint(e.data) == endpoint for e in stock):
-            return self._form("direct", user_input, {"base": "adb_in_use"})
+            return self._form(step, user_input, {"base": "adb_in_use"})
 
-        old = self._entry.data if self._entry else {}
-        # Keep the inactive bridge choices for a user-initiated switch back.
-        legacy = old.get("legacy", old)
-        if legacy.get("adb_entry"):
-            data["legacy"] = {k: legacy[k] for k in _BRIDGE_FIELDS if k in legacy}
-        if old.get("mode") != "direct" or _endpoint(old) != endpoint:
-            probe = DirectADB(self.hass, host, port, use_ha_key=data["use_ha_key"])
+        old = entry.data if entry else {}
+        if old.get("mode") == "direct" and _endpoint(old) == endpoint:
+            # Do not open a second socket or rotate the approved key on a live TV.
+            if old.get("use_ha_key"):
+                data["use_ha_key"] = True
+        else:
+            guard = {"adb_endpoint": f"[{host}]:{port}"}
+            if self._async_in_progress(include_uninitialized=True, match_context=guard):
+                return self.async_abort(reason="already_in_progress")
+            self.context.update(guard)
+            probe = DirectADB(self.hass, host, port)
             try:
                 await probe.connect()
             except ADBError as exc:
-                return self._form("direct", user_input, {"base": exc.reason})
+                self.context.pop("adb_endpoint", None)
+                return self._form(step, user_input, {"base": exc.reason})
             finally:
                 await probe.close()
-        return await self._finish(data)
+
+        if entry:
+            return self.async_update_reload_and_abort(entry, title=name, data=data)
+        # A configurable network address must not become an entity identifier.
+        await self.async_set_unique_id(uuid4().hex)
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(title=name, data=data)

@@ -1,4 +1,4 @@
-"""Read Android sessions and route controls to the chosen HA entities."""
+"""Read and control Android TV over the integration’s own ADB connection."""
 
 import asyncio
 from datetime import timedelta
@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 
 from homeassistant.core import callback
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.event import async_track_state_change_event
@@ -16,7 +16,7 @@ from homeassistant.util import dt as dt_util
 
 from .cec import CEC_COMMAND, parse_cec
 from .const import APPS, AUDIO, DOMAIN, KEYS, POLL_COMMAND
-from .direct import DirectTV, passthrough_command
+from .direct import DirectTV
 from .hdmi import INPUT_COMMAND, active_hdmi, should_poll
 from .itv_cover import ITVArtwork, _picture
 from .media_session import parse_media_session
@@ -24,9 +24,8 @@ from .transport import ADBError
 from .wallpaper_cover import WallpaperCover
 
 _LOGGER = logging.getLogger(__name__)
-_PACKAGE = re.compile(r"[a-zA-Z][a-zA-Z0-9_]*(?:[.][a-zA-Z][a-zA-Z0-9_]*)+")
 _OFFLINE = {"unknown", "unavailable"}
-_FIELDS = ("adb_player", "tv_remote", "tv_player", "audio_player")
+_FIELDS = ("tv_player", "audio_player")
 _CEC_MARKER = "__ANDROIDTV_CEC_STATE__"
 _POLL = f"{POLL_COMMAND}; echo {_CEC_MARKER}; {CEC_COMMAND}"
 _PLAYSTATION = re.compile(r"^(?:sony\s+)?(?:playstation|ps\s*[345])(?:[\s®™_-]|$)", re.I)
@@ -65,14 +64,13 @@ class TVCoordinator(DataUpdateCoordinator):
         super().__init__(hass, _LOGGER, config_entry=entry, name=DOMAIN,
                          update_interval=timedelta(seconds=10), always_update=False)
         self.entry = entry
-        self.direct = DirectTV(hass, entry.data) if entry.data.get("mode") == "direct" else None
-        self.direct_audio = bool(self.direct and not entry.data.get("audio_player"))
+        self.direct = DirectTV(hass, entry.data)
+        self.direct_audio = not entry.data.get("audio_player")
         self.lock = asyncio.Lock()
         self.registry = er.async_get(hass)
         self._timing = None
         self._position = (None, None)
         self.apps = ()
-        self._apps_read = False
         self.wallpaper_cover = WallpaperCover()
         self.itv = ITVArtwork()
         self.hdmi_logo = None
@@ -80,8 +78,7 @@ class TVCoordinator(DataUpdateCoordinator):
     async def async_shutdown(self):
         """Release only our own connection on unload or reconfiguration."""
         await super().async_shutdown()
-        if self.direct:
-            await self.direct.close()
+        await self.direct.close()
 
     async def _update_logo(self, device):
         if not _PLAYSTATION.match(device or ""):
@@ -95,12 +92,8 @@ class TVCoordinator(DataUpdateCoordinator):
 
     def target(self, field):
         data = self.entry.data
-        if self.direct and field in ("adb_player", "tv_remote"):
+        if field not in _FIELDS:
             return None
-        if field == "audio_player" and not data.get(field):
-            if self.direct:
-                return None
-            field = "adb_player"
         if registry_id := data.get(field + "_registry_id"):
             item = self.registry.async_get(registry_id)
             if not item or item.platform == DOMAIN or item.disabled_by:
@@ -112,12 +105,6 @@ class TVCoordinator(DataUpdateCoordinator):
         entity_id = self.target(field)
         item = self.hass.states.get(entity_id) if entity_id else None
         return item if item and item.state not in _OFFLINE else None
-
-    def client(self):
-        if self.direct:
-            return self.direct
-        source = self.hass.config_entries.async_get_entry(self.entry.data["adb_entry"])
-        return getattr(getattr(source, "runtime_data", None), "aftv", None)
 
     @callback
     def listen(self):
@@ -132,12 +119,10 @@ class TVCoordinator(DataUpdateCoordinator):
                 self.async_update_listeners()
             if old and new and old.state == new.state and all(
                 old.attributes.get(k) == new.attributes.get(k)
-                for k in ("app_id", "app_name", "current_activity", "source", "hdmi_input")
+                for k in ("app_id", "app_name", "source", "source_list")
             ):
                 return
-            if event.data["entity_id"] != self.target("audio_player") or (
-                self.target("audio_player") == self.target("adb_player")
-            ):
+            if event.data["entity_id"] == self.target("tv_player"):
                 self.hass.async_create_task(self.async_request_refresh())
 
         self.entry.async_on_unload(async_track_state_change_event(self.hass, sources, changed))
@@ -178,84 +163,60 @@ class TVCoordinator(DataUpdateCoordinator):
     async def _async_update_data(self):
         tv = self.state("tv_player")
         tv_attrs = tv.attributes if tv else {}
-        if self.direct:
-            try:
-                state = await self.direct.poll()
-            except ADBError as exc:
-                _LOGGER.debug("Direct ADB poll unavailable (%s)", exc.reason)
-                state = None
-            packages = self.direct.info.get("packages", ())
-            self.apps = tuple(dict.fromkeys(v for k, v in APPS.items() if k in packages))
-            if state is None:
-                # Keep the wake button available if a MAC was explicitly configured.
-                data = self._off(bool(self.direct.mac))
-            elif state["on"] is False:
-                data = self._off(True)
-            else:
-                data = await self._collect(state, tv_attrs, None, self.direct, None)
-            data["diagnostics"] = self.direct.diagnostics
-            return data
+        try:
+            state = await self.direct.poll()
+        except ADBError as exc:
+            _LOGGER.debug("Direct ADB poll unavailable (%s)", exc.reason)
+            state = None
+        packages = self.direct.info.get("packages", ())
+        self.apps = tuple(dict.fromkeys(v for k, v in APPS.items() if k in packages))
+        if state is None:
+            # Keep the wake button available if a MAC was explicitly configured.
+            data = self._off(bool(self.direct.mac))
+        elif state["on"] is False:
+            data = self._off(True)
+        else:
+            data = await self._collect(state, tv_attrs)
+        data["diagnostics"] = self.direct.diagnostics
+        return data
 
-        adb, remote = self.state("adb_player"), self.state("tv_remote")
-        power = remote or tv or adb
-        if not power or power.state in ("off", "standby"):
-            return self._off(bool(power))
-        activity = remote.attributes.get("current_activity") if remote else None
-        return await self._collect(
-            adb.attributes if adb else {}, tv_attrs, activity,
-            self.client() if adb and adb.state != "off" else None, adb.state if adb else None,
-        )
-
-    async def _collect(self, attrs, tv_attrs, activity, client, adb_state):
-        """Use the same session, artwork and HDMI handling on both transports."""
-        app_id = activity if activity and _PACKAGE.fullmatch(activity) else attrs.get("app_id")
+    async def _collect(self, attrs, tv_attrs):
+        """Read media, input data and artwork directly from this TV."""
+        app_id = attrs.get("app_id")
         app = APPS.get(app_id)
         if not app and app_id and app_id in (tv_attrs.get("app_id") or ""):
             app = tv_attrs.get("app_name")
-        app = app or attrs.get("app_name") or activity or app_id
+        app = app or app_id
         session, uptime, status = {}, 0, "unavailable"
         input_dump = ""
         cec = {}
-        if client:
-            if not self.direct and not self._apps_read:
-                try:
-                    packages = (await client.adb_shell("pm list packages") or "").splitlines()
-                    self.apps = tuple(dict.fromkeys(
-                        name for package, name in APPS.items() if f"package:{package}" in packages
-                    ))
-                    self._apps_read = bool(packages)
-                except Exception as exc:
-                    _LOGGER.debug("Could not enumerate apps (%s)", type(exc).__name__)
+        try:
+            result = await self.direct.adb_shell(_POLL)
+            if isinstance(result, bytes):
+                result = result.decode("utf-8", errors="replace")
+            if result:
+                result, _, raw_cec = result.partition(_CEC_MARKER)
+                cec = parse_cec(raw_cec)
+            if result and ("Sessions Stack" in result or "package=" in result):
+                if stamp := re.match(r"^\s*(\d+(?:\.\d+)?)\s", result):
+                    uptime = float(stamp[1])
+                session = parse_media_session(result, app_id)
+                status = "active" if session else "empty"
+        except Exception as exc:
+            # A failed optional query must not replace the power state.
+            _LOGGER.debug("Session read skipped (%s)", type(exc).__name__)
+        await self.wallpaper_cover.refresh(self.direct, session)
+        await self.itv.refresh(self.direct, session)
+        if should_poll(app_id):
             try:
-                result = await client.adb_shell(_POLL)
-                if isinstance(result, bytes):
-                    result = result.decode("utf-8", errors="replace")
-                if result:
-                    result, _, raw_cec = result.partition(_CEC_MARKER)
-                    cec = parse_cec(raw_cec)
-                if result and ("Sessions Stack" in result or "package=" in result):
-                    if stamp := re.match(r"^\s*(\d+(?:\.\d+)?)\s", result):
-                        uptime = float(stamp[1])
-                    session = parse_media_session(result, app_id)
-                    status = "active" if session else "empty"
+                input_dump = await self.direct.adb_shell(INPUT_COMMAND) or ""
+                if isinstance(input_dump, bytes):
+                    input_dump = input_dump.decode("utf-8", errors="replace")
             except Exception as exc:
-                # A failed optional query must not replace the power state.
-                _LOGGER.debug("Session read skipped (%s)", type(exc).__name__)
-            await self.wallpaper_cover.refresh(client, session)
-            await self.itv.refresh(client, session)
-            if should_poll(app_id):
-                try:
-                    input_dump = await client.adb_shell(INPUT_COMMAND) or ""
-                    if isinstance(input_dump, bytes):
-                        input_dump = input_dump.decode("utf-8", errors="replace")
-                except Exception as exc:
-                    _LOGGER.debug("TV input query unavailable (%s)", type(exc).__name__)
-        else:
-            self.wallpaper_cover.clear()
-            self.itv.clear()
+                _LOGGER.debug("TV input query unavailable (%s)", type(exc).__name__)
         pos, stamp = self.timing(session, uptime)
         reported_source = tv_attrs.get("source")
-        hdmi = active_hdmi(reported_source, attrs.get("hdmi_input") or attrs.get("source"),
+        hdmi = active_hdmi(reported_source, attrs.get("hdmi_input"),
                            app_id, input_dump)
         details = _hdmi_data(cec, hdmi)
         await self._update_logo(details.get("hdmi_device"))
@@ -269,10 +230,9 @@ class TVCoordinator(DataUpdateCoordinator):
         if reported_source and ("hdmi" in reported_source.lower() or not should_poll(app_id)):
             reported_source = None
         inputs = list(tv_attrs.get("source_list") or ())
-        if self.direct:
-            for port in sorted(cec.get("ports", {})):
-                if 1 <= int(port) <= 4 and f"HDMI {port}" not in inputs:
-                    inputs.append(f"HDMI {port}")
+        for port in sorted(cec.get("ports", {})):
+            if 1 <= int(port) <= 4 and f"HDMI {port}" not in inputs:
+                inputs.append(f"HDMI {port}")
         return {
             "available": True, "on": True, "app_id": app_id, "app": app,
             "session": session, "status": status, "position": pos, "timestamp": stamp,
@@ -280,7 +240,6 @@ class TVCoordinator(DataUpdateCoordinator):
             "hdmi_input": hdmi,
             "hdmi": details,
             "inputs": tuple(inputs),
-            "adb_state": adb_state,
             "cover_digest": primary.digest if primary else self.wallpaper_cover.digest,
             "itv_packet": self.itv.packet_hash,
             "artwork_type": "hdmi_logo" if self.hdmi_logo else (
@@ -302,41 +261,20 @@ class TVCoordinator(DataUpdateCoordinator):
         )
 
     async def power(self, on):
-        if self.direct:
-            await self.direct.power(on)
-            self.hass.async_create_task(self.async_request_refresh())
-            return
-        field = next((f for f in ("tv_remote", "tv_player", "adb_player") if self.state(f)), None)
-        if not field:
-            raise HomeAssistantError("Der Fernseher ist nicht erreichbar.")
-        await self.service(field, "turn_on" if on else "turn_off")
+        await self.direct.power(on)
         self.hass.async_create_task(self.async_request_refresh())
 
     async def source(self, name):
         if name in self.data.get("inputs", ()):
-            if self.direct and re.fullmatch(r"HDMI [1-4]", name) and not (
+            if re.fullmatch(r"HDMI [1-4]", name) and not (
                 (tv := self.state("tv_player")) and name in (tv.attributes.get("source_list") or ())
             ):
                 await self.key(f"HDMI_{name[-1]}")
             else:
                 await self.service("tv_player", "select_source", source=name)
             return
-        if self.direct:
-            await self.direct.source(name)
-            self.hass.async_create_task(self.async_request_refresh())
-            return
-        if command := passthrough_command(name):
-            if not (client := self.client()):
-                raise HomeAssistantError("Der Fernseher ist nicht erreichbar.")
-            try:
-                await client.adb_shell(command)
-            except Exception as exc:
-                raise HomeAssistantError("HDMI-Eingang nicht erreichbar.") from exc
-            return
-        package = next((p for p, label in APPS.items() if label == name), name)
-        if not _PACKAGE.fullmatch(package):
-            raise ServiceValidationError("Ungültige Quelle oder Android-Paketkennung.")
-        await self.service("adb_player", "select_source", source=package)
+        await self.direct.source(name)
+        self.hass.async_create_task(self.async_request_refresh())
 
     async def key(self, key, hold=0):
         if key == "POWER":
@@ -352,26 +290,14 @@ class TVCoordinator(DataUpdateCoordinator):
             else:
                 await self.service("audio_player", key.lower())
         else:
-            command, number = KEYS[key]
-            if self.direct:
-                await self.direct.key(number, hold)
-                if key in ("HOME", "BACK", "PLAY", "PLAY_PAUSE", "PAUSE", "STOP", "INPUT") or key.startswith("HDMI_"):
-                    self.hass.async_create_task(self.async_request_refresh())
-            elif self.state("tv_remote"):
-                await self.service("tv_remote", "send_command", command=[command],
-                                   delay_secs=0, hold_secs=hold)
-            elif self.state("adb_player") and (client := self.client()):
-                switch = "--longpress " if hold else ""
-                try:
-                    await client.adb_shell(f"input keyevent {switch}{number}")
-                except Exception as exc:
-                    raise HomeAssistantError("ADB-Taste fehlgeschlagen.") from exc
-            else:
-                raise HomeAssistantError("Keine Verbindung zur Fernbedienung.")
+            await self.direct.key(KEYS[key][1], hold)
+            if (key in ("HOME", "BACK", "PLAY", "PLAY_PAUSE", "PAUSE", "STOP", "INPUT")
+                    or key.startswith("HDMI_")):
+                self.hass.async_create_task(self.async_request_refresh())
 
 
 class TVEntity(CoordinatorEntity):
-    """Keep proxy entities on their own device to avoid double key presses."""
+    """Use a stable identity shared by this TV’s entities."""
 
     _attr_has_entity_name = True
     _attr_name = None

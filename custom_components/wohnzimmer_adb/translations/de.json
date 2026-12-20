@@ -3,71 +3,59 @@
   "config": {
     "step": {
       "user": {
-        "title": "Android-TV verbinden",
-        "description": "Die direkte ADB-Verbindung funktioniert eigenständig. Alternativ kannst du einen vorhandenen Eintrag von Android Debug Bridge verwenden.",
-        "data": {
-          "mode": "Verbindung"
-        }
-      },
-      "reconfigure": {
-        "title": "TV-Verbindung ändern",
-        "description": "Gerät und Entitäts-IDs bleiben erhalten. Deaktiviere vor dem Wechsel zu direktem ADB nur den Eintrag dieses Fernsehers in Android Debug Bridge. Behalte den Eintrag für einen späteren Wechsel zurück.",
-        "data": {
-          "mode": "Verbindung"
-        }
-      },
-      "direct": {
-        "title": "Direkt über ADB verbinden",
-        "description": "Aktiviere das Netzwerk-Debugging und bestätige die Verbindungsanfrage am Fernseher. Gib den ADB-Port des Fernsehers ein. Drahtloses Debugging mit Kopplungscode wird hier nicht unterstützt. Nutze ein vertrauenswürdiges Netzwerk.",
+        "title": "Android TV verbinden",
+        "description": "Aktiviere das Netzwerk-Debugging am Fernseher und bestätige dort die ADB-Anfrage. Die Integration erzeugt ihren eigenen Schlüssel. Verwende ein vertrauenswürdiges Netzwerk. Drahtloses Debugging mit Kopplungscode wird nicht unterstützt.",
         "data": {
           "name": "Gerätename",
           "host": "IP-Adresse oder Hostname",
           "port": "ADB-Port",
-          "use_ha_key": "Vorhandenen ADB-Schlüssel von Home Assistant verwenden",
           "wake_mac": "MAC-Adresse für Wake-on-LAN",
           "tv_player": "Fernseher für die Eingangswahl",
           "audio_player": "Lautsprecher für Lautstärke und Stummschaltung"
         },
         "data_description": {
-          "use_ha_key": "Wähle diese Option beim Wechsel von Android Debug Bridge mit dem Standardschlüssel. Sonst wird ein eigener Schlüssel erzeugt.",
           "wake_mac": "Optional. Der Fernseher muss Wake-on-LAN unterstützen.",
-          "tv_player": "Optional. Wähle den Mediaplayer des Herstellers, um Eingänge umzuschalten.",
-          "audio_player": "Optional. Lass das Feld leer, um die Lautstärke über ADB zu steuern."
+          "tv_player": "Optional. Wähle den Mediaplayer des Herstellers für die Eingangswahl.",
+          "audio_player": "Optional. Lass das Feld leer, um den Ton direkt am Fernseher zu steuern."
         }
       },
-      "legacy": {
-        "title": "Android Debug Bridge verwenden",
-        "description": "Wähle den ADB-Mediaplayer dieses Fernsehers. Optional kannst du Android TV Remote, den Mediaplayer des Herstellers und einen separaten Lautsprecher zuordnen.",
+      "reconfigure": {
+        "title": "TV-Verbindung ändern",
+        "description": "Gerät und Entitäts-IDs bleiben erhalten. Gib die ADB-Adresse des Fernsehers ein und bestätige bei Bedarf die Anfrage am TV. Bei einem Wechsel von der alten ADB-Integration deaktiviere dort zuerst nur diesen Fernseher.",
         "data": {
           "name": "Gerätename",
-          "adb_player": "Android Debug Bridge",
-          "tv_remote": "Android TV Remote",
-          "tv_player": "Fernseher für Eingänge und App-Namen",
+          "host": "IP-Adresse oder Hostname",
+          "port": "ADB-Port",
+          "wake_mac": "MAC-Adresse für Wake-on-LAN",
+          "tv_player": "Fernseher für die Eingangswahl",
           "audio_player": "Lautsprecher für Lautstärke und Stummschaltung"
+        },
+        "data_description": {
+          "wake_mac": "Optional. Der Fernseher muss Wake-on-LAN unterstützen.",
+          "tv_player": "Optional. Wähle den Mediaplayer des Herstellers für die Eingangswahl.",
+          "audio_player": "Optional. Lass das Feld leer, um den Ton direkt am Fernseher zu steuern."
         }
       }
     },
     "error": {
-      "invalid": "Wähle einen gültigen Eintrag oder gib einen Namen ein.",
+      "invalid": "Gib einen Gerätenamen ein.",
       "invalid_host": "Gib eine gültige IP-Adresse oder einen Hostnamen ohne Port ein.",
       "invalid_mac": "Gib eine gültige Unicast-MAC-Adresse ein.",
-      "invalid_target": "Wähle einen separaten Mediaplayer oder lass das Feld leer. Der Direktmodus verwendet keine der beiden Android-TV-Integrationen.",
-      "adb_in_use": "Der Eintrag von Android Debug Bridge für diese Adresse ist noch aktiv. Deaktiviere den Eintrag dieses Fernsehers vor dem Wechsel zu direktem ADB.",
-      "cannot_connect": "Verbindung fehlgeschlagen. Prüfe, ob der Fernseher eingeschaltet und das Netzwerk-Debugging aktiviert ist. Kontrolliere die Adresse und den ADB-Port.",
+      "invalid_target": "Wähle einen separaten Mediaplayer des Herstellers oder Lautsprechers oder lass das Feld leer.",
+      "adb_in_use": "Für diese Adresse ist bereits eine ADB-Verbindung eingerichtet. Deaktiviere zuerst den Eintrag dieses Fernsehers unter Android Debug Bridge.",
+      "cannot_connect": "Prüfe, ob der Fernseher eingeschaltet und das Netzwerk-Debugging aktiviert ist. Kontrolliere die Adresse und den ADB-Port.",
       "not_authorized": "Bestätige die ADB-Verbindungsanfrage am Fernseher und versuche es erneut.",
-      "key_error": "Der ADB-Schlüssel konnte nicht geladen oder erstellt werden. Falls der Standardschlüssel von Home Assistant fehlt, entferne den Haken und bestätige den neuen Schlüssel am Fernseher."
+      "key_error": "Der ADB-Schlüssel konnte nicht geladen oder erstellt werden. Prüfe die Zugriffsrechte auf das Konfigurationsverzeichnis."
     },
     "abort": {
       "already_configured": "Dieser Fernseher ist bereits eingerichtet.",
+      "already_in_progress": "Dieser Fernseher wird gerade eingerichtet.",
       "reconfigure_successful": "Die TV-Verbindung wurde aktualisiert."
     }
   },
-  "selector": {
-    "mode": {
-      "options": {
-        "direct": "Direkt über ADB",
-        "legacy": "Vorhandene Android Debug Bridge verwenden"
-      }
+  "exceptions": {
+    "direct_setup_required": {
+      "message": "Konfiguriere diesen Eintrag neu und gib die ADB-Adresse des Fernsehers ein. Deaktiviere zuerst die bisherige ADB-Verbindung für diesen Fernseher."
     }
   }
 }

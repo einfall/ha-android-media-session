@@ -81,32 +81,35 @@ _LUMA_SESSION = (
 
 class Controls(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        self.shell = AsyncMock()
+        self.shell = AsyncMock(return_value="")
         self.service = AsyncMock()
         self.states = {
-            "media_player.tv": SimpleNamespace(state="paused", attributes={"app_id": "com.gathin.tvhome"}),
-            "remote.tv": SimpleNamespace(state="on", attributes={}),
             "media_player.sound": SimpleNamespace(state="playing", attributes={"is_volume_muted": False}),
         }
-        source = SimpleNamespace(runtime_data=SimpleNamespace(aftv=SimpleNamespace(adb_shell=self.shell)))
         hass = SimpleNamespace(
             registry=None, services=SimpleNamespace(async_call=self.service),
-            states=self.states, config_entries=SimpleNamespace(async_get_entry=lambda _: source),
+            states=self.states, config_entries=SimpleNamespace(async_entries=lambda *a, **k: []),
+            async_create_task=asyncio.create_task,
         )
-        self.tv = coord.TVCoordinator(hass, SimpleNamespace(data={
-            "adb_entry": "adb", "adb_player": "media_player.tv", "tv_remote": "remote.tv",
+        self.tv = coord.TVCoordinator(hass, SimpleNamespace(title="Android TV Plus", unique_id="test", data={
+            "mode": "direct", "host": "tv.local", "port": 5555,
             "audio_player": "media_player.sound",
         }))
+        self.tv.async_request_refresh = AsyncMock()
+        self.tv.direct.client = SimpleNamespace(
+            connected=True, last_connected=None, adb_shell=self.shell, close=AsyncMock(),
+        )
+        self.snapshot = self.tv.direct.snapshot
+        self.snapshot.update(on=True, app_id="com.gathin.tvhome")
+        self.tv.direct.poll = AsyncMock(return_value=self.snapshot)
+        self.tv.direct.info = {
+            "packages": ("com.gathin.tvhome", "org.droidtv.playtv", "com.netflix.ninja", "com.welove.itv"),
+        }
         self.tv.data = {"on": True, "inputs": ()}
         self.control = SimpleNamespace(coordinator=self.tv)
 
     async def test_hdmi_player_sensor_and_app_switch(self):
-        self.tv.entry.title = "Android TV Plus"
-        self.tv.entry.unique_id = "test"
-        self.tv._apps_read = True
-        self.states["media_player.tv"].attributes.update(
-            app_id="org.droidtv.playtv", hdmi_input="HW1"
-        )
+        self.snapshot.update(app_id="org.droidtv.playtv", hdmi_input="HW1")
         self.shell.side_effect = [
             "110.0 0.0\npackage=org.droidtv.playtv\nactive=true\n"
             "metadata: size=1, description=Audiosystem, null, null",
@@ -125,12 +128,12 @@ class Controls(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(player.media_title, "HDMI 1")
         self.assertEqual(player.extra_state_attributes["hdmi_port"], 1)
         self.assertEqual(player.extra_state_attributes["session_title"], "Audiosystem")
-        self.states["media_player.tv"].attributes["app_id"] = "com.netflix.ninja"
+        self.snapshot["app_id"] = "com.netflix.ninja"
         self.tv.data = await self.tv._async_update_data()
         self.assertEqual(source.native_value, "Netflix")
         self.assertEqual(player.media_title, "Example")
         self.assertNotIn("hdmi_port", player.extra_state_attributes)
-        self.states["remote.tv"].state = "off"
+        self.snapshot["on"] = False
         self.tv.data = await self.tv._async_update_data()
         self.assertIsNone(source.native_value)
         self.assertEqual(self.shell.await_count, 3)
@@ -140,17 +143,14 @@ class Controls(unittest.IsolatedAsyncioTestCase):
         from test_hdmi import dump
 
         self.tv.hass.async_add_executor_job = AsyncMock(side_effect=lambda func: func())
-        self.tv.entry.title = "Android TV Plus"
-        self.tv.entry.unique_id = "test"
         self.tv.entry.runtime_data = self.tv
         self.tv.entry.async_on_unload = Mock()
         self.tv.async_add_listener = Mock()
-        self.tv._apps_read = True
         discovered = []
         await sensor.async_setup_entry(self.tv.hass, self.tv.entry, discovered.extend)
         listener = self.tv.async_add_listener.call_args.args[0]
-        self.assertEqual(len(discovered), 8)
-        self.states["media_player.tv"].attributes.update(app_id="org.droidtv.playtv")
+        self.assertEqual(len(discovered), 16)
+        self.snapshot["app_id"] = "org.droidtv.playtv"
         raw = (
             "110.0 0.0\npackage=org.droidtv.playtv\nactive=true\n"
             "state=PlaybackState {state=1, position=-1, actions=0}\n"
@@ -167,7 +167,7 @@ class Controls(unittest.IsolatedAsyncioTestCase):
         self.tv.data = await self.tv._async_update_data()
         listener()
         by_name = {s._attr_name: s for s in discovered}
-        self.assertEqual(len(discovered), 12)
+        self.assertEqual(len(discovered), 20)
         self.assertEqual(player.media_title, "PlayStation 5")
         self.assertEqual(player.media_artist, "HDMI 1")
         self.assertEqual(player.state, "on")
@@ -189,17 +189,17 @@ class Controls(unittest.IsolatedAsyncioTestCase):
         stamp = art.image_last_updated
         self.tv.data = await self.tv._async_update_data()
         listener()
-        self.assertEqual(len(discovered), 12)
+        self.assertEqual(len(discovered), 20)
         self.assertEqual(stamp, art.image_last_updated)
         self.tv.hass.async_add_executor_job.assert_awaited_once()
-        self.states["media_player.tv"].attributes.update(app_id="com.netflix.ninja")
+        self.snapshot["app_id"] = "com.netflix.ninja"
         self.tv.data = await self.tv._async_update_data()
         self.assertFalse(by_name["HDMI 1"].extra_state_attributes["active"])
         self.assertEqual(by_name["HDMI 1"].extra_state_attributes["power"], "on")
         self.assertIsNone(by_name["HDMI-Gerät"].native_value)
         self.assertIsNone(await art.async_image())
         self.assertIsNone(player.media_image_hash)
-        self.states["media_player.tv"].attributes.update(app_id="org.droidtv.playtv")
+        self.snapshot["app_id"] = "org.droidtv.playtv"
         self.tv.data = await self.tv._async_update_data()
         self.assertEqual(player.media_title, "HDMI 1")
         self.assertFalse(by_name["HDMI 1"].available)
@@ -211,13 +211,13 @@ class Controls(unittest.IsolatedAsyncioTestCase):
             self.control, ["RIGHT", "LEFT", "MUTE", "VOLUME_DOWN"], delay_secs=0
         )
         calls = self.service.await_args_list
-        self.assertEqual([c.args[1] for c in calls], [
-            "send_command", "send_command", "volume_mute", "volume_down",
+        self.assertEqual([c.args[0] for c in self.shell.await_args_list], [
+            "input keyevent 22", "input keyevent 21",
         ])
-        self.assertEqual(calls[0].args[2]["command"], ["DPAD_RIGHT"])
-        self.assertTrue(calls[2].args[2]["is_volume_muted"])
-        self.assertEqual(calls[2].kwargs["target"], {"entity_id": "media_player.sound"})
-        self.shell.assert_not_called()
+        self.assertEqual([c.args[1] for c in calls], ["volume_mute", "volume_down"])
+        self.assertTrue(calls[0].args[2]["is_volume_muted"])
+        for call in calls:
+            self.assertEqual(call.kwargs["target"], {"entity_id": "media_player.sound"})
 
     async def test_no_arbitrary_commands_or_partial_sequences(self):
         with self.assertRaises(ValueError):
@@ -232,13 +232,14 @@ class Controls(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(RuntimeError):
             await self.tv.key("VOLUME_UP")
         self.service.assert_not_called()
+        self.shell.assert_not_called()
 
-    async def test_adb_fallback(self):
-        del self.states["remote.tv"]
-        await self.tv.key("CENTER")
+    async def test_remote_alias_uses_direct_key(self):
+        await remote.TVRemote.async_send_command(self.control, ["OK"])
         self.shell.assert_awaited_once_with("input keyevent 23")
+        self.service.assert_not_called()
 
-    async def test_passthrough_survives_switch_back(self):
+    async def test_direct_passthrough_accepts_only_input_uri(self):
         uri = "content://android.media.tv/passthrough/org.example.input%2F.Service%2FHDMI1234"
         await self.tv.source(uri)
         self.shell.assert_awaited_once_with(f"am start -a android.intent.action.VIEW -d '{uri}'")
@@ -248,7 +249,6 @@ class Controls(unittest.IsolatedAsyncioTestCase):
 
     async def test_timing_and_off(self):
         self.shell.side_effect = [
-            "package:com.gathin.tvhome",
             "110.0 0.0\npackage=com.gathin.tvhome\nactive=true\n"
             "state=PlaybackState {state=3, position=5000, speed=1.5, updated=100000}\n"
             "metadata: size=3, description=Test, null, null",
@@ -257,25 +257,23 @@ class Controls(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(data["position"], 20)
         self.assertEqual(data["app"], "Luma Dock")
         self.assertEqual(data["session"]["title"], "Test")
-        self.states["remote.tv"].state = "off"
+        self.snapshot["on"] = False
         data = await self.tv._async_update_data()
         self.assertFalse(data["on"])
         self.assertEqual(data["session"], {})
-        self.assertEqual(self.shell.await_count, 2)
+        self.assertEqual(self.shell.await_count, 1)
+        self.assertEqual(self.tv.direct.poll.await_count, 2)
 
     async def test_itv_session_serves_two_images_and_clears_on_app_change(self):
         from test_itv_cover import LIVE, fixture, PNG, JPEG
 
-        self.tv.entry.title = "Android TV Plus"
-        self.tv.entry.unique_id = "test"
-        self.states["media_player.tv"].attributes["app_id"] = "com.welove.itv"
+        self.snapshot["app_id"] = "com.welove.itv"
         self.shell.side_effect = [
-            "package:com.welove.itv",
             "110.0 0.0\npackage=com.welove.itv\nactive=true\n"
             "state=PlaybackState {state=3, position=0, actions=0}\n"
             "metadata: size=7, description=Channel One HD, Saturday Night, Live-TV",
             *fixture(LIVE),
-            "120.0 0.0\npackage=org.example.other\nactive=true\n"
+            "120.0 0.0\npackage=com.netflix.ninja\nactive=true\n"
             "metadata: size=1, description=Other media, null, null",
         ]
         self.tv.data = await self.tv._async_update_data()
@@ -291,7 +289,7 @@ class Controls(unittest.IsolatedAsyncioTestCase):
             self.assertIsNotNone(entity.image_last_updated)
             self.assertEqual(entity.content_type, mime)
             self.assertEqual(await entity.async_image(), content)
-        self.states["media_player.tv"].attributes["app_id"] = "org.example.other"
+        self.snapshot["app_id"] = "com.netflix.ninja"
         self.tv.data = await self.tv._async_update_data()
         self.assertIsNone(image_hash(self.control))
         self.assertEqual(await get_image(self.control), (None, None))
@@ -302,13 +300,10 @@ class Controls(unittest.IsolatedAsyncioTestCase):
     async def test_wallpaper_is_an_image_entity_only_for_the_active_background(self):
         from test_itv_cover import JPEG
 
-        self.tv.entry.title = "Android TV Plus"
-        self.tv.entry.unique_id = "test"
         poster = image_platform.TVPicture(self.tv, "poster", "Cover")
         background = image_platform.TVPicture(self.tv, "background", "Hintergrund")
         digest = hashlib.sha256(JPEG).hexdigest()
         for mode in ("Live-Hintergrund", "Standbild", "Bildschirmschoner"):
-            self.tv._apps_read = True
             session = _LUMA_SESSION.replace("Standbild", mode)
             self.shell.side_effect = [
                 session, digest, base64.encodebytes(JPEG),
@@ -343,7 +338,6 @@ class Controls(unittest.IsolatedAsyncioTestCase):
         )
         digest = hashlib.sha256(image).hexdigest()
         self.shell.side_effect = [
-            "package:com.gathin.tvhome",
             _LUMA_SESSION,
             f"{digest}  cover.jpg",
             base64.encodebytes(image),
@@ -361,11 +355,10 @@ class Controls(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(image_hash(self.control))
         self.assertEqual(await get_image(self.control), (None, None))
         self.assertEqual(self.tv.data["session"]["title"], "Other media")
-        self.assertEqual(self.shell.await_count, 5)
+        self.assertEqual(self.shell.await_count, 4)
 
     async def test_cover_connection_error_keeps_session_metadata_available(self):
         self.shell.side_effect = [
-            "package:com.gathin.tvhome",
             _LUMA_SESSION,
             TimeoutError("timed out"),
         ]

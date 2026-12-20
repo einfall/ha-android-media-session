@@ -37,8 +37,6 @@ class TVPlayer(TVEntity, MediaPlayerEntity):
         if data.get("hdmi_input"):
             return S.ON
         state = data["session"].get("state")
-        if state is None and data["status"] == "unavailable":
-            state = data.get("adb_state")
         return STATES.get(state, S.ON)
 
     @property
@@ -120,7 +118,7 @@ class TVPlayer(TVEntity, MediaPlayerEntity):
         fields.update(data.get("hdmi", {}))
         if data.get("artwork_type"):
             fields["artwork_type"] = data["artwork_type"]
-        fields["connection_mode"] = "direct" if self.coordinator.direct else "legacy"
+        fields["connection_mode"] = "direct"
         fields["volume_source"] = ("direct" if self.coordinator.direct_audio
                                    else self.coordinator.target("audio_player"))
         return fields

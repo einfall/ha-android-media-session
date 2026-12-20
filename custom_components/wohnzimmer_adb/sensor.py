@@ -37,10 +37,9 @@ async def async_setup_entry(hass, entry, async_add_entities):
         TVSensor(entry.runtime_data, "subtitle", "Untertitel", "mdi:subtitles-outline"),
         TVSensor(entry.runtime_data, "state", "MediaSession", "mdi:play-circle-outline"),
     ])
-    if entry.data.get("mode") == "direct":
-        async_add_entities([
-            ADBDiagnostic(entry.runtime_data, *spec) for spec in _DIAGNOSTICS
-        ])
+    async_add_entities([
+        ADBDiagnostic(entry.runtime_data, *spec) for spec in _DIAGNOSTICS
+    ])
     known = set()
 
     @callback
