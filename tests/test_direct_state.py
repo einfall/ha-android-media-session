@@ -113,6 +113,63 @@ class DirectStateTests(unittest.TestCase):
             "network": "wlan0", "packages": ("com.google.android.tv", "org.droidtv.playtv"),
         })
 
+    def test_platform_features_override_home_and_preserve_android_release(self):
+        for feature, expected in (
+            ("com.google.android.feature.AMATI_EXPERIENCE", "Google TV"),
+            ("amazon.hardware.fire_tv", "Fire TV"),
+        ):
+            with self.subTest(feature=feature):
+                info = state.parse_info(
+                    "__ATV_ANDROID__\n9\n__ATV_FIREOS__\nFire OS 7.7.1.3 (PS7713/5443)\n"
+                    "__ATV_FEATURES__\nfeature:android.software.leanback\n"
+                    f"feature:{feature}=1\n__ATV_PACKAGES__\npackage:com.google.android.tvlauncher\n"
+                    "__ATV_HOME__\ncom.google.android.tvlauncher/.Home\n"
+                )
+                self.assertEqual(info["tv_system"], expected)
+                self.assertEqual(info["android_version"], "9")
+                if expected == "Fire TV":
+                    self.assertEqual(info["fire_os_version"], "7.7.1.3")
+                else:
+                    self.assertNotIn("fire_os_version", info)
+
+    def test_platform_fallback_with_alternative_home(self):
+        for launcher, expected in (
+            ("com.google.android.tvlauncher", "Android TV"),
+            ("com.google.android.leanbacklauncher", "Android TV"),
+            ("com.google.android.apps.tv.launcherx", "Google TV"),
+            ("com.amazon.tv.launcher", "Fire TV"),
+        ):
+            with self.subTest(launcher=launcher):
+                info = state.parse_info(
+                    f"__ATV_PACKAGES__\npackage:{launcher}\npackage:org.example.home\n"
+                    "__ATV_HOME__\norg.example.home/.Home\n"
+                )
+                self.assertEqual(info["tv_system"], expected)
+                self.assertNotIn("fire_os_version", info)
+        for flag in ("android.software.leanback", "android.hardware.type.television"):
+            info = state.parse_info(f"__ATV_FEATURES__\nfeature:{flag}\n")
+            self.assertEqual(info["tv_system"], "Android TV")
+
+    def test_platform_ambiguous_names_and_malformed_versions(self):
+        for raw in (
+            "__ATV_MODEL__\nGoogle TV\n__ATV_FIREOS__\nFire OS 7.7.1.3",
+            "__ATV_FEATURES__\nfeature:example.AMATI_EXPERIENCE\nfeature:amazon.hardware.fire_tv_fake",
+            "__ATV_PACKAGES__\npackage:com.amazon.tv.launcher.fake\npackage:com.google.android.videos",
+        ):
+            info = state.parse_info(raw)
+            self.assertNotIn("tv_system", info)
+            self.assertNotIn("fire_os_version", info)
+        both = ("__ATV_PACKAGES__\npackage:com.google.android.apps.tv.launcherx\n"
+                "package:com.google.android.tvlauncher\n")
+        self.assertNotIn("tv_system", state.parse_info(both))
+        chosen = state.parse_info(both + "__ATV_HOME__\ncom.google.android.tvlauncher/.Home")
+        self.assertEqual(chosen["tv_system"], "Android TV")
+        for invalid in ("9", "Fire OS 8..1", "Fire OS 7.6.1b", "Fire OS 7\nFire OS 8"):
+            info = state.parse_info(
+                f"__ATV_FEATURES__\nfeature:amazon.hardware.fire_tv\n__ATV_FIREOS__\n{invalid}"
+            )
+            self.assertNotIn("fire_os_version", info)
+
     def test_query_activities_prefers_tv_and_keeps_only_installed_packages(self):
         packages = ("__ATV_PACKAGES__\npackage:com.netflix.ninja\npackage:org.example.app\n"
                     "package:org.example.daemon\npackage:org.example.bad\n")
@@ -144,6 +201,7 @@ class DirectStateTests(unittest.TestCase):
 
     def test_commands_are_separate_and_fit_older_adb_service_limits(self):
         self.assertNotIn("pm list packages", state.SNAPSHOT_COMMAND)
+        self.assertNotIn("pm list features", state.SNAPSHOT_COMMAND)
         self.assertNotIn("query-activities", state.SNAPSHOT_COMMAND)
         self.assertIn("query-activities --components", state.INFO_COMMAND)
         self.assertIn("pm list packages", state.INFO_COMMAND)
@@ -167,9 +225,22 @@ class DirectStateTests(unittest.TestCase):
                      Devices: speaker" ;;
             esac
         }
-        getprop() { echo "Property"; }
+        getprop() {
+            case "$1" in
+                ro.build.version.release) echo 9 ;;
+                ro.build.version.name) echo 'Fire OS 7.7.1.3 (PS7713/5443)' ;;
+                *) echo Property ;;
+            esac
+        }
         ip() { echo "default via 192.0.2.1 dev eth0 table eth0 src 192.0.2.2"; }
-        pm() { echo "package:com.netflix.ninja"; }
+        pm() {
+            case "$2" in
+                features) echo "feature:android.hardware.wifi"
+                          echo "feature:android.software.leanback"
+                          echo "feature:$platform" ;;
+                packages) echo "package:com.netflix.ninja" ;;
+            esac
+        }
         cmd() {
             case "$*" in
                 *LEANBACK_LAUNCHER*) echo 'com.netflix.ninja/.Home' ;;
@@ -184,7 +255,15 @@ class DirectStateTests(unittest.TestCase):
             self.assertNotIn(b"192.0.2.", output)
             return output
 
-        info = state.parse_info(run(state.INFO_COMMAND))
+        raw_info = run("platform=com.google.android.feature.AMATI_EXPERIENCE; " + state.INFO_COMMAND)
+        self.assertNotIn(b"android.hardware.wifi", raw_info)
+        self.assertIn(b"__ATV_LAUNCHER__", raw_info)
+        info = state.parse_info(raw_info)
+        self.assertEqual(info["tv_system"], "Google TV")
+        fire = state.parse_info(run("platform=amazon.hardware.fire_tv; " + state.INFO_COMMAND))
+        self.assertEqual(fire["tv_system"], "Fire TV")
+        self.assertEqual(fire["android_version"], "9")
+        self.assertEqual(fire["fire_os_version"], "7.7.1.3")
         self.assertEqual(info["packages"], ("com.netflix.ninja",))
         self.assertEqual(info["launchers"], {"com.netflix.ninja": ("LEANBACK_LAUNCHER", ".Home")})
         self.assertEqual(info["home_package"], "com.netflix.ninja")

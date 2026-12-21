@@ -43,19 +43,27 @@ INFO_COMMAND = (
     "echo __ATV_MANUFACTURER__; getprop ro.product.manufacturer; "
     "echo __ATV_MODEL__; getprop ro.product.model; "
     "echo __ATV_ANDROID__; getprop ro.build.version.release; "
+    "echo __ATV_FIREOS__; getprop ro.build.version.name; "
+    "echo __ATV_FEATURES__; pm list features 2>/dev/null "
+    "| grep -E '(AMATI_EXPERIENCE|fire_tv|leanback|television)(=|$)' | cut -c 1-96 | head -n 8; "
     + _NETWORK
     + "; echo __ATV_PACKAGES__; pm list packages 2>/dev/null | grep -E '^package:[a-zA-Z0-9_.]{3,255}$' "
     "| head -n 2048; "
-    "for c in LEANBACK LAUNCHER; do echo __ATV_${c}__; "
-    "case $c in LEANBACK) catname=LEANBACK_LAUNCHER;; *) catname=LAUNCHER;; esac; "
+    "for c in LEANBACK_LAUNCHER LAUNCHER; do echo __ATV_${c%_LAUNCHER}__; "
     "cmd package query-activities --components --user current -a android.intent.action.MAIN "
-    "-c android.intent.category.$catname 2>/dev/null | cut -c 1-512 | head -n 512; done"
+    "-c android.intent.category.$c 2>/dev/null | cut -c 1-512 | head -n 512; done"
     "; echo __ATV_HOME__; cmd package resolve-activity --brief --user current "
     "-a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null "
     "| cut -c 1-512 | head -n 8"
 )
 
 _HEADER = re.compile(r"__ATV_([A-Z]+)__")
+_TV_LAUNCHERS = {
+    "com.amazon.tv.launcher": "Fire TV",
+    "com.google.android.apps.tv.launcherx": "Google TV",
+    "com.google.android.tvlauncher": "Android TV",
+    "com.google.android.leanbacklauncher": "Android TV",
+}
 _PACKAGE = r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+"
 _LAUNCH_COMPONENT = re.compile(rf"({_PACKAGE})/(\.?[A-Za-z_$][A-Za-z0-9_$.]*)")
 _COMPONENT = re.compile(rf"(?:^|[\s{{=:])({_PACKAGE})/")
@@ -190,6 +198,27 @@ def parse_snapshot(text: str | bytes | None) -> dict:
     }
 
 
+def _tv_system(lines: list[str], packages: set[str], home: str | None) -> str | None:
+    """Prefer platform features, even when a third-party launcher owns Home."""
+    features = {
+        m[1] for line in lines
+        if (m := re.fullmatch(r"feature:([A-Za-z0-9._]+)(?:=[0-9]+)?", line))
+    }
+    if "amazon.hardware.fire_tv" in features:
+        return "Fire TV"
+    if "com.google.android.feature.AMATI_EXPERIENCE" in features:
+        return "Google TV"
+    if home in _TV_LAUNCHERS:
+        return _TV_LAUNCHERS[home]
+    # Older firmware may lack feature flags. Avoid guessing between launchers.
+    installed = {_TV_LAUNCHERS[p] for p in _TV_LAUNCHERS if p in packages}
+    if installed:
+        return installed.pop() if len(installed) == 1 else None
+    if features & {"android.software.leanback", "android.hardware.type.television"}:
+        return "Android TV"
+    return None
+
+
 def parse_info(text: str | bytes | None) -> dict:
     """Extract only the selected static properties and valid app IDs."""
     sections = _sections(text)
@@ -229,4 +258,13 @@ def parse_info(text: str | bytes | None) -> dict:
     if launchers or all("No activities found" in sections.get(key, [])
                         for key in ("LAUNCHER", "LEANBACK")):
         info["launchers"] = launchers
+    if system := _tv_system(sections.get("FEATURES", []), packages, info.get("home_package")):
+        info["tv_system"] = system
+        if system == "Fire TV":
+            # Fire OS reports its Android base release separately.
+            version = re.fullmatch(
+                r"Fire OS ([0-9]+(?:\.[0-9]+){0,4})(?: \([^)]+\))?", prop("FIREOS") or "",
+            )
+            if version:
+                info["fire_os_version"] = version[1]
     return info

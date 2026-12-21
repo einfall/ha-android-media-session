@@ -74,7 +74,15 @@ Reconfiguring in place preserves the entity IDs and the `wohnzimmer_adb` domain.
 | Senderlogo oder Cover | PlayStation logo for a recognized console, or artwork from compatible iTV sessions |
 | Sendungsbild oder Hintergrund | Programme image, backdrop or Luma Dock wallpaper preview |
 
-Diagnostics show ADB connection status, last connection time, manufacturer, model, Android version, network interface and last boot time. Enable **Installierte Apps** to see a package count and the list in its `packages` attribute. This sensor is disabled by default.
+### Diagnostics
+
+**TV-System** identifies the TV environment from system features and, if necessary, the launcher. Examples include **Android TV 11**, **Google TV (Android 12)** and **Fire TV (Fire OS 7.7.1.3)**. Fire TV falls back to the Android release when the Fire OS version is missing. If the interface is unclear, only the known Android release is shown. The original numeric **Android-Version** sensor stays available for automations and is hidden by default for new devices.
+
+**ADB-Verbindung** shows current connectivity. Some TVs remain connected in standby. When disconnected, the last known system, manufacturer, model, network interface and boot time remain visible across Home Assistant restarts. The `cached` attribute identifies stored readings. Missing details stay unknown until received.
+
+**Letzte ADB-Verbindung** shows when ADB connected. **Letzte Aktualisierung** shows the last successful reading in Home Assistant's local time. It refreshes about once a minute while connected and freezes at the exact last reading on disconnect. The `timestamp` attribute provides an ISO timestamp for automations.
+
+The local diagnostic cache excludes media, images and app lists. Removing a device deletes its cache. Enable **Installierte Apps** to see a live package count and list in its `packages` attribute. This sensor is disabled by default.
 
 When HDMI is active, the player exposes `hdmi_input` and the numeric `hdmi_port`. For example, a TV can call HDMI 1 `HW5` internally. The integration checks the main Android TV session and hardware port mapping or an explicit source label. A list of connected cables alone is insufficient. Some televisions expose neither. The original Android metadata remains in the `session_*` attributes. An external streaming stick cannot identify an input selected on a separate TV unless that information is available from the TV.
 

@@ -8,11 +8,13 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import Platform
 from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.storage import Store
 from homeassistant.loader import async_get_integration
 
 from .app_logo import ICON_PATH
 from .const import DATA_MORE_INFO, DOMAIN
 from .coordinator import TVCoordinator
+from .diagnostic_cache import store_key
 
 _LOGGER = logging.getLogger(__name__)
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -49,6 +51,9 @@ async def async_setup_entry(hass, entry):
         )
     tv = TVCoordinator(hass, entry)
     entry.runtime_data = tv
+    await tv.diagnostic_cache.async_load(
+        Store(hass, 1, store_key(entry)), tv.direct.host, tv.direct.port
+    )
     await tv.async_config_entry_first_refresh()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     tv.listen()
@@ -57,3 +62,8 @@ async def async_setup_entry(hass, entry):
 
 async def async_unload_entry(hass, entry):
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass, entry):
+    """Drop the stored device facts when the user removes this TV."""
+    await Store(hass, 1, store_key(entry)).async_remove()

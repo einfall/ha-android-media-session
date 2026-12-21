@@ -207,18 +207,33 @@ class DirectControls(unittest.IsolatedAsyncioTestCase):
 
     async def test_connection_loss_does_not_repeat_commands_or_leak_data(self):
         await self.poll(_ACTIVE, _INFO, _SESSION)
+        boot = self.tv.data["diagnostics"]["boot_time"]
+        stamp = self.tv.data["diagnostics"]["last_updated"]
         self.client.connected = False
         await self.poll(coord.ADBError("cannot_connect"))
         self.assertFalse(self.tv.data["available"])
         self.assertIsNone(self.player.media_title)
         self.assertFalse(self.tv.data["diagnostics"]["connected"])
+        self.assertEqual(self.tv.data["diagnostics"]["model"], "TV")
+        self.assertEqual(self.tv.data["diagnostics"]["boot_time"], boot)
+        self.assertNotIn("launchable_apps", self.tv.data["diagnostics"])
         self.assertIsNone(self.player.volume_level)
         await self.poll()
         self.assertEqual(self.shell.await_count, 4)
+        self.assertEqual(self.tv.data["diagnostics"]["last_updated"], stamp)
         self.tv.direct._retry_after = 0
         self.client.connected = True
         await self.poll(_ACTIVE, _SESSION)
         self.assertEqual(self.player.media_title, "Episode")
+
+    async def test_blank_poll_does_not_advance_last_reading(self):
+        await self.poll(_ACTIVE, _INFO, _SESSION)
+        first = self.tv.data["diagnostics"]
+        await self.poll("Permission denied", "")
+        self.assertIsNone(self.tv.direct.snapshot.get("sampled_at"))
+        self.client.connected = False
+        await self.poll(coord.ADBError("cannot_connect"))
+        self.assertEqual(self.tv.data["diagnostics"]["last_updated"], first["last_updated"])
 
     async def test_standalone_conflict_and_unload(self):
         self.stock.append(SimpleNamespace(data={"host": "TV.local", "port": 5555}))

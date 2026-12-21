@@ -17,6 +17,7 @@ from homeassistant.util import dt as dt_util
 from .app_logo import display_name
 from .cec import CEC_COMMAND, parse_cec
 from .const import APPS, AUDIO, DOMAIN, KEYS, POLL_COMMAND
+from .diagnostic_cache import DiagnosticCache
 from .direct import DirectTV
 from .hdmi import INPUT_COMMAND, active_hdmi, should_poll
 from .itv_cover import ITVArtwork, _picture
@@ -66,6 +67,7 @@ class TVCoordinator(DataUpdateCoordinator):
                          update_interval=timedelta(seconds=10), always_update=False)
         self.entry = entry
         self.direct = DirectTV(hass, entry.data)
+        self.diagnostic_cache = DiagnosticCache()
         self.direct_audio = not entry.data.get("audio_player")
         self.lock = asyncio.Lock()
         self.registry = er.async_get(hass)
@@ -80,6 +82,7 @@ class TVCoordinator(DataUpdateCoordinator):
         """Release only our own connection on unload or reconfiguration."""
         await super().async_shutdown()
         await self.direct.close()
+        await self.diagnostic_cache.async_save()
 
     async def _update_logo(self, device):
         if not _PLAYSTATION.match(device or ""):
@@ -178,7 +181,9 @@ class TVCoordinator(DataUpdateCoordinator):
             data = self._off(True)
         else:
             data = await self._collect(state, tv_attrs)
-        data["diagnostics"] = self.direct.diagnostics
+        data["diagnostics"] = await self.diagnostic_cache.async_update(
+            self.direct.diagnostics, state is not None
+        )
         return data
 
     async def _collect(self, attrs, tv_attrs):

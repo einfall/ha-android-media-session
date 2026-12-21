@@ -149,7 +149,7 @@ class Controls(unittest.IsolatedAsyncioTestCase):
         discovered = []
         await sensor.async_setup_entry(self.tv.hass, self.tv.entry, discovered.extend)
         listener = self.tv.async_add_listener.call_args.args[0]
-        self.assertEqual(len(discovered), 16)
+        self.assertEqual(len(discovered), 18)
         self.snapshot["app_id"] = "org.droidtv.playtv"
         raw = (
             "110.0 0.0\npackage=org.droidtv.playtv\nactive=true\n"
@@ -167,7 +167,7 @@ class Controls(unittest.IsolatedAsyncioTestCase):
         self.tv.data = await self.tv._async_update_data()
         listener()
         by_name = {s._attr_name: s for s in discovered}
-        self.assertEqual(len(discovered), 20)
+        self.assertEqual(len(discovered), 22)
         self.assertEqual(player.media_title, "PlayStation 5")
         self.assertEqual(player.media_artist, "HDMI 1")
         self.assertEqual(player.state, "on")
@@ -189,7 +189,7 @@ class Controls(unittest.IsolatedAsyncioTestCase):
         stamp = art.image_last_updated
         self.tv.data = await self.tv._async_update_data()
         listener()
-        self.assertEqual(len(discovered), 20)
+        self.assertEqual(len(discovered), 22)
         self.assertEqual(stamp, art.image_last_updated)
         self.tv.hass.async_add_executor_job.assert_awaited_once()
         self.snapshot["app_id"] = "com.netflix.ninja"

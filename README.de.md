@@ -59,7 +59,13 @@ Beim Neukonfigurieren bleiben die Entitäts-IDs und der interne Name `wohnzimmer
 
 ### Diagnose
 
-Die Geräteseite zeigt ADB-Verbindungsstatus, letzte Verbindung, Hersteller, Modell, Android-Version, Netzwerkschnittstelle und letzten Systemstart. Der standardmäßig deaktivierte Sensor **Installierte Apps** zählt die Pakete und listet sie im Attribut `packages` auf.
+**TV-System** zeigt zum Beispiel **Android TV 11**, **Google TV (Android 12)** oder **Fire TV (Fire OS 7.7.1.3)**. Die Integration prüft Systemmerkmale und bei Bedarf den Launcher. Fehlt bei Fire TV die Fire-OS-Version, steht dort die Android-Basisversion. Bei unklarer Oberfläche erscheint nur die bekannte Android-Version. Der bisherige Sensor **Android-Version** bleibt für Automationen erhalten und ist bei neu eingerichteten Geräten standardmäßig ausgeblendet.
+
+**ADB-Verbindung** zeigt, ob das Gerät gerade erreichbar ist. Manche Fernseher bleiben im Standby verbunden. Bei **Getrennt** bleiben die zuletzt empfangenen Angaben zu System, Hersteller, Modell, Netzwerkschnittstelle und Systemstart sichtbar, auch nach einem Neustart von Home Assistant. Das Attribut `cached` kennzeichnet gespeicherte Werte. Vor der ersten Messung bleiben fehlende Angaben unbekannt.
+
+**Letzte ADB-Verbindung** zeigt den Verbindungsaufbau. **Letzte Aktualisierung** zeigt Datum und Uhrzeit der letzten erfolgreichen Abfrage in der Zeitzone von Home Assistant. Die Anzeige aktualisiert sich bei bestehender Verbindung etwa einmal pro Minute und bleibt bei einer Trennung auf der letzten erfolgreichen Messung stehen. Für Automationen enthält das Attribut `timestamp` den ISO-Zeitstempel.
+
+Der lokale Diagnosespeicher enthält keine Medien, Bilder oder App-Listen. Beim Entfernen des Geräts wird er gelöscht. Der standardmäßig deaktivierte Sensor **Installierte Apps** zählt bei bestehender Verbindung die Pakete und listet sie im Attribut `packages` auf.
 
 ## Aktive Quelle
 

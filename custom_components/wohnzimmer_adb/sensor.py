@@ -1,7 +1,5 @@
 """Expose session information as individual states for dashboard and automation use."""
 
-from datetime import timedelta
-
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import callback
@@ -9,6 +7,7 @@ from homeassistant.util import dt as dt_util
 
 from .app_logo import icon_url
 from .coordinator import TVEntity
+from .diagnostic_cache import system_label
 
 PARALLEL_UPDATES = 0
 _POWER = {
@@ -18,8 +17,10 @@ _POWER = {
 _DIAGNOSTICS = (
     ("connected", "ADB-Verbindung", "mdi:connection"),
     ("last_connected", "Letzte ADB-Verbindung", "mdi:clock-check-outline"),
+    ("last_updated", "Letzte Aktualisierung", "mdi:clock-outline"),
     ("manufacturer", "Hersteller", "mdi:factory"),
     ("model", "Modell", "mdi:television"),
+    ("tv_system", "TV-System", "mdi:television-classic"),
     ("android_version", "Android-Version", "mdi:android"),
     ("network", "Netzwerkschnittstelle", "mdi:lan-connect"),
     ("uptime", "Letzter Systemstart", "mdi:restart"),
@@ -68,6 +69,8 @@ class ADBDiagnostic(TVEntity, SensorEntity):
         self._attr_name = name
         self._attr_icon = icon
         self._attr_entity_registry_enabled_default = key != "packages"
+        # Preserve numeric Android version states and IDs for existing automations.
+        self._attr_entity_registry_visible_default = key != "android_version"
         if key == "last_connected":
             self._attr_device_class = SensorDeviceClass.TIMESTAMP
         elif key == "uptime":
@@ -76,8 +79,6 @@ class ADBDiagnostic(TVEntity, SensorEntity):
                 SensorDeviceClass, "UPTIME", SensorDeviceClass.TIMESTAMP
             )
             self._attr_uptime_drift_tolerance = 10
-            self._sample = None
-            self._boot_time = None
 
     @property
     def diagnostics(self):
@@ -85,9 +86,9 @@ class ADBDiagnostic(TVEntity, SensorEntity):
 
     @property
     def available(self):
-        if self._key in ("connected", "last_connected"):
-            return True
-        return super().available and self.diagnostics.get("connected") is True
+        # An unknown fact has not been observed yet. Only the optional live
+        # package list requires a connection. Media entities keep their own rules.
+        return self._key != "packages" or self.diagnostics.get("connected") is True
 
     @property
     def native_value(self):
@@ -95,31 +96,34 @@ class ADBDiagnostic(TVEntity, SensorEntity):
         value = data.get(self._key)
         if self._key == "connected":
             return "Verbunden" if value else "Getrennt"
-        if self._key == "last_connected":
-            return value
+        if self._key == "tv_system":
+            return system_label(data)
+        if self._key == "uptime":
+            return data.get("boot_time")
         if not self.available or value is None:
             return None
+        if self._key == "last_updated":
+            # HA renders timestamp-class states as relative time on the device page.
+            return dt_util.as_local(value).strftime("%d.%m.%Y %H:%M:%S")
         if self._key == "packages":
             return len(value)
-        if self._key == "uptime":
-            # Never advance the boot time on unrelated speaker state changes.
-            sample = (value, data.get("sampled_at"))
-            if self._sample != sample:
-                sampled_at = sample[1] or dt_util.utcnow()
-                self._boot_time = sampled_at - timedelta(seconds=value)
-                self._sample = sample
-            return self._boot_time
         return value
 
     @property
     def extra_state_attributes(self):
         if self._key == "connected":
             return {"connected": bool(self.diagnostics.get("connected"))}
-        if self._key == "packages" and self.available:
-            packages = self.diagnostics.get("packages")
-            if packages is not None:
-                return {"packages": list(packages)}
-        return None
+        if self._key == "packages":
+            packages = self.diagnostics.get("packages") if self.available else None
+            return {"packages": list(packages)} if packages is not None else None
+        data = self.diagnostics
+        attrs = {"cached": not data.get("connected")} if data.get("last_updated") else {}
+        if self._key == "last_updated" and (stamp := data.get("last_updated")):
+            attrs["timestamp"] = stamp.isoformat()
+        if self._key == "tv_system":
+            attrs.update({key: data[key] for key in ("tv_system", "android_version", "fire_os_version")
+                          if data.get(key)})
+        return attrs or None
 
 
 class HDMIPort(TVEntity, SensorEntity):

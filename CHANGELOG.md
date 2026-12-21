@@ -1,3 +1,9 @@
+## 2.5.0
+
+- Identify Android TV, Google TV and Fire TV under **TV-System**. Show the underlying Android release or the Fire OS version when available.
+- Keep the last known device details across ADB disconnects and Home Assistant restarts. **Letzte Aktualisierung** shows the last successful reading in local time. Connection status, playback and controls stay live.
+- Preserve the original numeric Android version entity for automations.
+
 ## 2.4.3
 
 - Show local app icons in the remote's current activity field and dropdown. Preserve the existing activity list and the Home Assistant power switch.

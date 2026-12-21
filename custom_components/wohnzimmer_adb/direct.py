@@ -86,11 +86,18 @@ class DirectTV:
         try:
             reconnect = not self.client.connected
             snapshot = parse_snapshot(await self.adb_shell(SNAPSHOT_COMMAND))
-            snapshot["sampled_at"] = dt_util.utcnow()
+            # A blank or rejected shell response is not a successful reading.
+            if any(value is not None for value in snapshot.values()):
+                snapshot["sampled_at"] = dt_util.utcnow()
             if reconnect or monotonic() >= self._refresh_info_at:
                 self.info = parse_info(await self.adb_shell(INFO_COMMAND))
+                if "sampled_at" not in snapshot and any(self.info.values()):
+                    snapshot["sampled_at"] = dt_util.utcnow()
                 self.info["launchable_apps"] = launchable_apps(self.info)
                 self._refresh_info_at = monotonic() + (900 if self.info["packages"] else 60)
+            if snapshot.get("network"):
+                # A later missing route must not revert to an older interface.
+                self.info["network"] = snapshot["network"]
         except ADBError as exc:
             self.snapshot = {}
             self._retry_after = monotonic() + self._retry_delay
