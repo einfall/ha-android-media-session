@@ -56,6 +56,7 @@ class CECTests(unittest.TestCase):
         self.assertIs(data["system_audio_muted"], False)
         self.assertEqual((data["audio_device"], data["audio_port"]), ("Sound System", 2))
         self.assertEqual(set(data["ports"]), {1, 2, 3, 4})
+        self.assertEqual(data["input_ports"], {"HDMI100004": 1, "HDMI200005": 2})
         self.assertEqual(data["ports"][1], {
             "name": "Game Console", "power": "on", "device_type": "playback",
             "cec_active": True, "cec_capable": True, "arc_capable": True,
@@ -94,8 +95,20 @@ class CECTests(unittest.TestCase):
             + device("Player A", 4, "2100", 2) + device("Player B", 8, "2200", 2) + _AUDIO
         )
         self.assertEqual(data["ports"][2]["name"], "Player B")
+        self.assertEqual(data["input_ports"]["HDMI210004"], 2)
+        self.assertEqual(data["input_ports"]["HDMI220008"], 2)
         self.assertTrue(data["ports"][2]["cec_active"])
         self.assertEqual((data["audio_device"], data["audio_port"]), ("Sound System", 2))
+
+    def test_cec_input_map_needs_a_unique_matching_physical_port(self):
+        data = parse_cec(port(1, "1000") + port(7, "1000")
+                         + device("Player A", 4, "1000", 1)
+                         + device("Player B", 4, "1000", 7))
+        self.assertEqual(data["input_ports"], {})
+        data = parse_cec("mHdmiControlEnabled: false\n" + _PORTS + _PLAYER)
+        self.assertEqual(data["input_ports"], {})
+        data = parse_cec(_PORTS + device("Player A", 4, "2000", 1))
+        self.assertEqual(data["input_ports"], {})
 
     def test_no_active_guess_from_partial_match_or_route(self):
         for active in (

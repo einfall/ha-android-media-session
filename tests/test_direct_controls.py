@@ -83,6 +83,34 @@ class DirectControls(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(attrs["custom_ui_more_info"], "wohnzimmer-adb-more-info")
         self.assertEqual(attrs["connection_mode"], "direct")
 
+    async def test_tcl_playstation_hdmi_session_and_app_switch(self):
+        from test_cec import port, device
+        from test_hdmi import session, connection, _SERVICE
+        tv = _ACTIVE.replace("com.netflix.ninja", "com.tcl.tv")
+        info = _INFO.replace("package:org.droidtv.playtv", "package:com.tcl.tv")
+        cec = ("mHdmiControlEnabled: true\nmActiveSource: (0x04, 0x1000)\n"
+               + port(1, "1000") + device("PlayStation 5", 4, "1000", 1))
+        raw_cec = "Sessions Stack\n" + coord._CEC_MARKER + "\n" + cec
+        service = "com.tcl.tvinput/.TvPassThroughService"
+        inputs = ("sessionStateMap:\n" + session("abc", service + "/HDMI100004")
+                  + "mainSessionToken: android.os.Binder@abc\n"
+                  + connection(15, 1).replace(_SERVICE, service))
+        self.hass.async_add_executor_job = AsyncMock(side_effect=lambda func: func())
+        await self.poll(tv, info, raw_cec, inputs)
+        self.assertEqual(self.player.source, "HDMI 1")
+        self.assertEqual(self.player.app_name, "HDMI 1")
+        self.assertEqual(self.player.app_id, "com.tcl.tv")
+        self.assertEqual(self.player.media_title, "PlayStation 5")
+        self.assertEqual(self.player.media_artist, "HDMI 1")
+        self.assertEqual(self.player.extra_state_attributes["hdmi_device"], "PlayStation 5")
+        self.assertEqual(self.player.extra_state_attributes["artwork_type"], "hdmi_logo")
+        self.assertTrue(self.player.extra_state_attributes["hdmi_ports"]["1"]["active"])
+        await self.poll(_ACTIVE, _SESSION.partition(coord._CEC_MARKER)[0] + coord._CEC_MARKER + "\n" + cec)
+        self.assertEqual(self.player.app_name, "Netflix")
+        self.assertEqual(self.player.media_title, "Episode")
+        self.assertFalse(self.player.extra_state_attributes["hdmi_ports"]["1"]["active"])
+        self.assertNotIn("hdmi_device", self.player.extra_state_attributes)
+
     async def test_activity_logos_preserve_original_names_order_and_service(self):
         await self.poll(_ACTIVE, _INFO, _SESSION)
         self.entry.runtime_data = self.tv

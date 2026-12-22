@@ -84,7 +84,7 @@ Reconfiguring in place preserves the entity IDs and the `wohnzimmer_adb` domain.
 
 The local diagnostic cache excludes media, images and app lists. Removing a device deletes its cache. Enable **Installierte Apps** to see a live package count and list in its `packages` attribute. This sensor is disabled by default.
 
-When HDMI is active, the player exposes `hdmi_input` and the numeric `hdmi_port`. For example, a TV can call HDMI 1 `HW5` internally. The integration checks the main Android TV session and hardware port mapping or an explicit source label. A list of connected cables alone is insufficient. Some televisions expose neither. The original Android metadata remains in the `session_*` attributes. An external streaming stick cannot identify an input selected on a separate TV unless that information is available from the TV.
+When HDMI is active, the player exposes `hdmi_input` and the numeric `hdmi_port`. For example, a TV can call HDMI 1 `HW5` internally. TCL and other TVs can also report a CEC-device input ID such as `HDMI100004`. The integration matches the main Android TV session to the hardware port or the CEC device's reported physical input. An explicit source label may also identify HDMI. A powered CEC device alone is insufficient. Some televisions expose no usable active input information. The player row shows the HDMI input while the App sensor retains the Android activity name. The original Android metadata remains in the `session_*` attributes. An external streaming stick cannot identify an input selected on a separate TV unless that information is available from the TV.
 
 ### HDMI devices and audio
 

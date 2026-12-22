@@ -66,6 +66,25 @@ class ActiveHDMITests(unittest.TestCase):
             extra = session("child", "example/.HdmiCec", f"android.os.Binder@{token}")
             self.assertIsNone(active_hdmi(None, None, _LIVE, dump("child", extra)))
 
+    def test_tcl_cec_device_input_without_hardware_token(self):
+        cec_input = "com.tcl.tvinput/.TvPassThroughService/HDMI100004"
+        raw = ("sessionStateMap:\n" + session("abc", cec_input)
+               + "mainSessionToken: android.os.Binder@abc\n"
+               + connection(15, 1).replace(_SERVICE, "com.tcl.tvinput/.TvPassThroughService")
+               + connection(16, 2))
+        mapping = {"HDMI100004": 1}
+        self.assertEqual(active_hdmi(None, None, "com.tcl.tv", raw, mapping), "HDMI 1")
+        self.assertIsNone(active_hdmi(None, None, "com.tcl.tv", raw))
+        self.assertIsNone(active_hdmi(None, None, "com.tcl.tv", raw, {"HDMI200004": 2}))
+        self.assertIsNone(active_hdmi("HDMI 2", None, "com.tcl.tv", raw, mapping))
+        for app in ("com.google.android.apps.tv.launcherx", "com.netflix.ninja", "com.welove.itv"):
+            self.assertIsNone(active_hdmi(None, None, app, raw, mapping))
+        for selected in ("com.tcl.tvinput/.Tuner/HW1", "com.tcl.tvinput/.TvPassThroughService/HDMI100005"):
+            self.assertIsNone(active_hdmi(None, None, "com.tcl.tv", raw.replace(cec_input, selected), mapping))
+        self.assertIsNone(active_hdmi(None, None, "com.tcl.tv",
+                                     raw.replace("mainSessionToken: android.os.Binder@abc",
+                                                 "mainSessionToken: null"), mapping))
+
     def test_no_guessing_from_hardware_ids_or_cec(self):
         for raw in (
             "", None, _CEC, connection(5, 1), connection(5, 1) + _CEC,

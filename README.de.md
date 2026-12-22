@@ -71,7 +71,7 @@ Der lokale Diagnosespeicher enthält keine Medien, Bilder oder App-Listen. Beim 
 
 Mit `media_player.select_source` startest du eine App über ihren bekannten Namen oder die Paket-ID. Ein vorangestelltes `!` beendet eine installierte, unterstützte Streaming-App, zum Beispiel `!com.netflix.ninja`. Für gemeldete Eingänge von HDMI 1 bis 4 ohne passende Herstellerquelle sendet die Integration die jeweilige HDMI-Taste. Manche Fernseher ignorieren diese Tasten.
 
-Bei einem erkannten Eingang zeigt der Player zum Beispiel **HDMI 1**. Die Attribute `hdmi_input` und `hdmi_port` enthalten die Bezeichnung und die Nummer. Der Sensor **Aktive Quelle** lässt sich in Automationen verwenden. **App** liefert weiterhin den Namen der Android-App. Die ursprünglichen Sitzungsdaten bleiben unter `session_*` verfügbar.
+Bei einem erkannten Eingang zeigt der Player zum Beispiel **HDMI 1**. Die Attribute `hdmi_input` und `hdmi_port` enthalten die Bezeichnung und die Nummer. TCL-Geräte können eine CEC-Geräte-ID wie `HDMI100004` anstelle eines Hardware-Tokens melden. Die Integration ordnet die tatsächlich ausgewählte TV-Sitzung dem gemeldeten physischen Anschluss zu. Ein eingeschaltetes CEC-Gerät allein reicht zur Erkennung nicht aus. Der Sensor **Aktive Quelle** lässt sich in Automationen verwenden. **App** liefert weiterhin den Namen der Android-App, beispielsweise Live-TV bei HDMI. Die ursprünglichen Sitzungsdaten bleiben unter `session_*` verfügbar.
 
 Einzelne Fernseher melden nur eine Liste der vorhandenen Anschlüsse. Wenn der aktive Anschluss nicht eindeutig erkennbar ist, zeigt die Integration keine HDMI-Nummer an. Ein externer Google-TV-Stick kennt den gewählten Anschluss des Fernsehers meist nicht.
 

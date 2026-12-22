@@ -1,3 +1,8 @@
+## 2.5.1
+
+- Recognize Android TV CEC device input IDs on TCL and other TVs that expose the selected HDMI input without a linked hardware session. Match the main TV session to the reported physical CEC input.
+- Show the selected HDMI input in the media player's app-name field. The App sensor and package ID still report the underlying Android activity.
+
 ## 2.5.0
 
 - Identify Android TV, Google TV and Fire TV under **TV-System**. Show the underlying Android release or the Fire OS version when available.

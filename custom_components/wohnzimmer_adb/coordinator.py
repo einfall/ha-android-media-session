@@ -223,7 +223,7 @@ class TVCoordinator(DataUpdateCoordinator):
         pos, stamp = self.timing(session, uptime)
         reported_source = tv_attrs.get("source")
         hdmi = active_hdmi(reported_source, attrs.get("hdmi_input"),
-                           app_id, input_dump)
+                           app_id, input_dump, cec.get("input_ports"))
         details = _hdmi_data(cec, hdmi)
         await self._update_logo(details.get("hdmi_device"))
         if hdmi:

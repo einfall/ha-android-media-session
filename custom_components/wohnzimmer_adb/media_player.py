@@ -65,7 +65,10 @@ class TVPlayer(TVEntity, MediaPlayerEntity):
 
     @property
     def app_name(self):
-        return self.coordinator.data.get("app")
+        # HA's player row displays app_name. Show the selected hardware
+        # input there, while app_id and the App sensor retain the TV app.
+        data = self.coordinator.data
+        return data.get("hdmi_input") or data.get("app")
 
     @property
     def app_id(self):

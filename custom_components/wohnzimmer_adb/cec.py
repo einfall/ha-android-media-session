@@ -110,11 +110,13 @@ def parse_cec(text: str | bytes | None) -> dict:
 
     if not ports and all(value is None for value in flags.values()):
         return {}
-    result = {**flags, "ports": ports, "audio_device": None, "audio_port": None}
+    result = {**flags, "ports": ports, "audio_device": None, "audio_port": None,
+              "input_ports": {}}
     if flags["enabled"] is False:
         return result
     source = active.pop() if len(active) == 1 else None
     audio = set()
+    input_ports: dict[str, set[int]] = {}
     for port, info in ports.items():
         if info["cec_capable"] is False:
             continue
@@ -127,6 +129,12 @@ def parse_cec(text: str | bytes | None) -> dict:
         ]
         if not candidates:
             continue
+        # Android TvInputInfo identifies CEC inputs by physical address and
+        # device ID (for CEC devices, the logical address). Keep the mapping
+        # independent of the CEC active-source hint, which can be stale.
+        for candidate in candidates:
+            input_id = f"HDMI{candidate.physical.upper()}{candidate.logical:02X}"
+            input_ports.setdefault(input_id, set()).add(port)
         audio.update((port, d.name) for d in candidates if d.kind == "audio_system")
         device = max(candidates, key=lambda d: (
             (d.logical, d.physical) == source,
@@ -140,4 +148,7 @@ def parse_cec(text: str | bytes | None) -> dict:
         )
     if len(audio) == 1 and (flags["system_audio"] or flags["arc_established"]):
         result["audio_port"], result["audio_device"] = audio.pop()
+    result["input_ports"] = {
+        key: matches.pop() for key, matches in input_ports.items() if len(matches) == 1
+    }
     return result

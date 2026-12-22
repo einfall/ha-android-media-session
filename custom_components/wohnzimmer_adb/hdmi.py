@@ -35,6 +35,7 @@ _FIELD = re.compile(
 )
 _HARDWARE = re.compile(r"TvInputHardwareInfo\s*\{([^}]*)\}", re.I)
 _INFO = re.compile(r"mInfo\s*[:=]\s*TvInputInfo\s*\{\s*id\s*=\s*([^,\s}]+)", re.I)
+_CEC_INPUT = re.compile(r"[^/\s]+/[^/\s]+/(HDMI[0-9A-F]{6})", re.I)
 
 
 def _package(app_id: str | None) -> str:
@@ -76,7 +77,7 @@ def _hardware_port(line: str, input_id: str) -> str | None:
     return f"HDMI {port}"
 
 
-def _main_port(dump: str) -> str | None:
+def _main_port(dump: str, cec_inputs: dict[str, int]) -> str | None:
     """Follow mainSessionToken to a single hardware-backed TV session."""
     sessions: dict[str, dict[str, str]] = {}
     row: dict[str, str] = {}
@@ -116,6 +117,13 @@ def _main_port(dump: str) -> str | None:
             port for line in hardware
             if (port := _hardware_port(line, session["input"]))
         }
+        # Some TVs (including TCL) expose a CEC-device session directly with
+        # no hardwareSessionToken. Resolve its exact Android input ID using
+        # the physical port/device inventory, never just the active CEC route.
+        if match := _CEC_INPUT.fullmatch(session["input"]):
+            number = cec_inputs.get(match[1].upper())
+            if number is not None:
+                ports.add(f"HDMI {number}")
         return ports.pop() if len(ports) == 1 else None
     return None
 
@@ -125,6 +133,7 @@ def active_hdmi(
     adb_input: str | None,
     app_id: str | None,
     dump: str | bytes | None,
+    cec_inputs: dict[str, int] | None = None,
 ) -> str | None:
     """Return a canonical source only when the available evidence agrees."""
     if not should_poll(app_id):
@@ -143,7 +152,7 @@ def active_hdmi(
         dump = dump.decode("utf-8", errors="replace")
     explicit = tv or adb
     if dump and re.search(r"\b(?:m?mainSessionToken|m?sessionStateMap)\b", dump, re.I):
-        active = _main_port(dump)
+        active = _main_port(dump, cec_inputs or {})
         if explicit and active != explicit:
             return None
         return active
