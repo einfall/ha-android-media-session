@@ -15,7 +15,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity, DataUpda
 from homeassistant.util import dt as dt_util
 
 from .app_logo import display_name
-from .cec import CEC_COMMAND, parse_cec
+from .cec import CEC_COMMAND, is_fire_tv, parse_cec
 from .const import APPS, AUDIO, DOMAIN, KEYS, POLL_COMMAND
 from .diagnostic_cache import DiagnosticCache
 from .direct import DirectTV
@@ -77,6 +77,7 @@ class TVCoordinator(DataUpdateCoordinator):
         self.wallpaper_cover = WallpaperCover()
         self.itv = ITVArtwork()
         self.hdmi_logo = None
+        self._hdmi_logo_file = None
 
     async def async_shutdown(self):
         """Release only our own connection on unload or reconfiguration."""
@@ -85,14 +86,23 @@ class TVCoordinator(DataUpdateCoordinator):
         await self.diagnostic_cache.async_save()
 
     async def _update_logo(self, device):
-        if not _PLAYSTATION.match(device or ""):
-            self.hdmi_logo = None
-        elif self.hdmi_logo is None:
+        filename = None
+        if _PLAYSTATION.match(device or ""):
+            filename = "playstation.png"
+        elif is_fire_tv(device or ""):
+            filename = "app_icons/fire-tv.png"
+
+        if filename == self._hdmi_logo_file and self.hdmi_logo is not None:
+            return
+        # Clear the previous device even if reading the new artwork fails.
+        self.hdmi_logo = None
+        self._hdmi_logo_file = filename
+        if filename:
             try:
-                path = Path(__file__).with_name("playstation.png")
+                path = Path(__file__).parent / filename
                 self.hdmi_logo = _picture(await self.hass.async_add_executor_job(path.read_bytes))
             except (OSError, ValueError):
-                _LOGGER.debug("PlayStation artwork missing or invalid")
+                _LOGGER.debug("HDMI artwork missing or invalid (%s)", filename)
 
     def target(self, field):
         data = self.entry.data

@@ -49,6 +49,13 @@ _DEVICE = re.compile(
 )
 _ESCAPE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*\x07)")
 _PRIVATE = re.compile(r"://|[?&]\w+=|(?:token|secret|password|api[_-]?key)\s*[:=]", re.I)
+_FIRE_TV = re.compile(r"(?:amazon[ _-]+)?fire[ _?\ufffd-]*tv(?=$|[ _-]|stick\b|cube\b)", re.I)
+_FIRE_TV_SHORT = re.compile(r"amazon fire[ ?\ufffd-]t", re.I)
+
+
+def is_fire_tv(name: str) -> bool:
+    """Match CEC names, including a truncated Amazon label with a broken separator."""
+    return bool(_FIRE_TV.match(name) or _FIRE_TV_SHORT.fullmatch(name))
 
 
 class _Device(NamedTuple):
@@ -68,6 +75,10 @@ def _name(raw: str) -> str | None:
     clean = " ".join(clean.split())
     if clean.lower() in {"", "null", "<null>", "unknown", "<unknown>"} or _PRIVATE.search(clean):
         return None
+    if _FIRE_TV_SHORT.fullmatch(clean):
+        return "Amazon Fire TV"
+    if _FIRE_TV.match(clean):
+        clean = re.sub(r"(?<=fire)[?\ufffd](?=tv)", " ", clean, flags=re.I)
     return clean[:64]
 
 

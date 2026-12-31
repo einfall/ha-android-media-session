@@ -71,7 +71,7 @@ Reconfiguring in place preserves the entity IDs and the `wohnzimmer_adb` domain.
 | HDMI-Audioausgabe | External audio device reported by the TV when system audio or ARC is active |
 | App | Android foreground application |
 | Medientitel, Untertitel, MediaSession | Title, second line and playback state. On a recognized HDMI input the title and second line show device and port. |
-| Senderlogo oder Cover | PlayStation logo for a recognized console, or artwork from compatible iTV sessions |
+| Senderlogo oder Cover | PlayStation or Fire TV logo for the selected HDMI device, or artwork from compatible iTV sessions |
 | Sendungsbild oder Hintergrund | Programme image, backdrop or Luma Dock wallpaper preview |
 
 ### Diagnostics
@@ -90,7 +90,7 @@ When HDMI is active, the player exposes `hdmi_input` and the numeric `hdmi_port`
 
 The player shows the device name as the title and the input as its second line. It exposes `hdmi_device`, `hdmi_power`, `hdmi_ports`, `hdmi_audio_device`, `hdmi_audio_port`, `system_audio`, `system_audio_muted`, `arc_established` and `earc_enabled` when the firmware supplies them. The eARC setting alone does not confirm an active eARC connection.
 
-The input selected on the TV and the power reported by a device are independent. For a floor plan, check the port sensor's `active` flag together with its `power` attribute. Power values are `on`, `standby`, `turning_on`, `turning_off` and `unknown`. CEC reports can lag behind a device change. A port without a CEC device can still have a cable or an active video signal. The PlayStation image is a local identification icon, not game artwork.
+The input selected on the TV and the power reported by a device are independent. For a floor plan, check the port sensor's `active` flag together with its `power` attribute. Power values are `on`, `standby`, `turning_on`, `turning_off` and `unknown`. CEC reports can lag behind a device change. A port without a CEC device can still have a cable or an active video signal. The player and **Senderlogo oder Cover** use local PlayStation and Fire TV logos. A truncated CEC name such as `Amazon Fire?T` appears as **Amazon Fire TV** on the port sensor, as the active device and as the media title. The TV cannot report which app is open on an external stick over this connection.
 
 <p align="center">
   <a href="https://github.com/einfall/ha-android-media-session/blob/main/docs/android-tv-device.png">

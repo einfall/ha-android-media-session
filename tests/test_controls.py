@@ -206,6 +206,50 @@ class Controls(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(by_name["HDMI-Audioausgabe"].native_value)
         self.assertIsNone(player.media_image_hash)
 
+    async def test_fire_tv_and_playstation_switch_without_an_intermediate_app(self):
+        from test_cec import _TV, device
+        from test_hdmi import dump
+
+        self.tv.hass.async_add_executor_job = AsyncMock(side_effect=lambda func: func())
+        self.snapshot["app_id"] = "org.droidtv.playtv"
+        raw = (coord._CEC_MARKER + "\n" + _TV.replace("Game Console", "PlayStation 5")
+               + device("Amazon Fire?T", 8, "4000", 4))
+        self.shell.side_effect = [
+            raw, dump(), raw, dump("bbb"), raw, dump("bbb"), raw, dump(),
+            raw.replace("Amazon Fire?T", "Other"), dump("bbb"),
+        ]
+        player = media_player.TVPlayer(self.tv, "player")
+        art = image_platform.TVPicture(self.tv, "poster", "Cover")
+        port = sensor.HDMIPort(self.tv, "4")
+        root = Path(coord.__file__).parent
+        fire = (root / "app_icons/fire-tv.png").read_bytes()
+        ps = (root / "playstation.png").read_bytes()
+        for number, name, icon in ((1, "PlayStation 5", ps), (4, "Amazon Fire TV", fire),
+                                   (4, "Amazon Fire TV", fire), (1, "PlayStation 5", ps)):
+            self.tv.data = await self.tv._async_update_data()
+            self.assertEqual(port.native_value, "Amazon Fire TV")
+            self.assertEqual(port.extra_state_attributes["active"], number == 4)
+            self.assertEqual(player.media_title, name)
+            self.assertEqual(player.media_artist, f"HDMI {number}")
+            self.assertEqual(player.extra_state_attributes["hdmi_device"], name)
+            self.assertEqual(player.extra_state_attributes["artwork_type"], "hdmi_logo")
+            self.assertEqual(player.media_image_hash, hashlib.sha256(icon).hexdigest())
+            self.assertEqual(await player.async_get_media_image(), (icon, "image/png"))
+            self.assertEqual(await art.async_image(), icon)
+        self.assertEqual(self.tv.hass.async_add_executor_job.await_count, 3)
+        self.tv.data = await self.tv._async_update_data()
+        self.assertEqual(player.media_title, "Other")
+        self.assertIsNone(player.media_image_hash)
+        self.assertIsNone(await art.async_image())
+
+    async def test_unavailable_fire_tv_artwork_clears_previous_logo(self):
+        self.tv.hass.async_add_executor_job = AsyncMock(side_effect=lambda func: func())
+        await self.tv._update_logo("PlayStation 5")
+        self.assertIsNotNone(self.tv.hdmi_logo)
+        self.tv.hass.async_add_executor_job.side_effect = OSError()
+        await self.tv._update_logo("Fire TV Stick")
+        self.assertIsNone(self.tv.hdmi_logo)
+
     async def test_navigation_and_volume(self):
         await remote.TVRemote.async_send_command(
             self.control, ["RIGHT", "LEFT", "MUTE", "VOLUME_DOWN"], delay_secs=0

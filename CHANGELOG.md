@@ -1,3 +1,8 @@
+## 2.5.2
+
+- Recognize Fire TV devices on HDMI, including the truncated CEC label `Amazon Fire?T`. Use the bundled Fire TV logo for the player and cover image.
+- Refresh the image when switching directly between PlayStation and Fire TV inputs.
+
 ## 2.5.1
 
 - Recognize Android TV CEC device input IDs on TCL and other TVs that expose the selected HDMI input without a linked hardware session. Match the main TV session to the reported physical CEC input.

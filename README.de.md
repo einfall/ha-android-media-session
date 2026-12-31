@@ -100,7 +100,9 @@ Beispiel für einen Grundriss mit einem Gerät namens „Android TV Plus“ und 
 
 Das Senderlogo, Cover und Sendungsbild erfordern einen kompatiblen Bildexport der abgespielten App. Bei Luma Dock kann **Sendungsbild oder Hintergrund** das Vorschaubild anzeigen, auch wenn die Sitzung `none` meldet. Bei fehlenden Bildern bleibt die jeweilige Entität nicht verfügbar. Dieses Repository enthält ausschließlich die Home-Assistant-Integration, Tests und die optionale Karte.
 
-Das Logo einer erkannten PlayStation ist in der Integration enthalten. Für die Zusatzkarte kopiere [wohnzimmer-tv.js](www/wohnzimmer-tv.js) nach `/config/www/`. Registriere `/local/wohnzimmer-tv.js?v=2.4.0` als JavaScript-Modul. Verwende [dashboard.json](dashboard.json) in einem neuen Dashboard und passe die beiden Entitäten und die App-Pakete an. Die Karte wird separat installiert.
+Bei einer erkannten PlayStation oder einem Fire TV zeigen der Mediaplayer und **Senderlogo oder Cover** das lokal gespeicherte Logo des ausgewählten HDMI-Geräts. Einen gekürzten CEC-Namen wie `Amazon Fire?T` zeigen der HDMI-Anschluss, **HDMI-Gerät** und **Medientitel** als **Amazon Fire TV** an. Welche App auf dem Stick läuft, erfährt der Fernseher darüber nicht.
+
+Für die Zusatzkarte kopiere [wohnzimmer-tv.js](www/wohnzimmer-tv.js) nach `/config/www/`. Registriere `/local/wohnzimmer-tv.js?v=2.4.0` als JavaScript-Modul. Verwende [dashboard.json](dashboard.json) in einem neuen Dashboard und passe die beiden Entitäten und die App-Pakete an. Die Karte wird separat installiert.
 
 <p align="center">
   <a href="https://github.com/einfall/ha-android-media-session/blob/main/docs/android-tv-remote.png"><img src="https://raw.githubusercontent.com/einfall/ha-android-media-session/main/docs/android-tv-remote.png?v=2.4.3" width="360" alt="PlayStation 5 an HDMI 1, Ton über Sonos Arc und sechs App-Favoriten"></a>

@@ -47,6 +47,22 @@ _TV = (
 
 
 class CECTests(unittest.TestCase):
+    def test_fire_tv_labels(self):
+        for raw, expected in (
+            ("Amazon Fire?T", "Amazon Fire TV"), ("Amazon Fire\ufffdT", "Amazon Fire TV"),
+            ("Amazon Fire T", "Amazon Fire TV"), ("Amazon Fire?TV", "Amazon Fire TV"),
+            ("Fire TV Stick", "Fire TV Stick"), ("FireTV", "FireTV"),
+            ("Fire TV Cube", "Fire TV Cube"), ("amazon fire-tv 4K", "amazon fire-tv 4K"),
+        ):
+            with self.subTest(raw=raw):
+                data = parse_cec(_PORTS + device(raw, 8, "4000", 4))
+                name = data["ports"][4]["name"]
+                self.assertEqual(name, expected)
+                self.assertTrue(_MODULE.is_fire_tv(name))
+        for raw in ("Amazon", "Amazon Fire", "Prime Video", "Fire TVish", "Fire Tablet",
+                    "Fire Truck", "Amazon Fire?Tablet", "Not Fire TV"):
+            self.assertFalse(_MODULE.is_fire_tv(raw), raw)
+
     def test_inventory_and_all_flags(self):
         data = parse_cec(_TV.replace("\n", "\r\n").encode())
         self.assertIs(data["enabled"], True)
