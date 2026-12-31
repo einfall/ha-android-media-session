@@ -1,5 +1,13 @@
 ## 2.5.2
 
+### Deutsch
+
+- Der Fernseher erkennt Fire TV über HDMI-CEC auch bei gekürzten Namen wie `Amazon Fire?T`. Der Mediaplayer und „Senderlogo oder Cover“ zeigen das Fire-TV-Logo.
+- Beim direkten Wechsel zwischen PlayStation und Fire TV wechselt das Logo mit dem aktiven HDMI-Eingang.
+- Wer bereits den Commit `45e1b96` installiert hat, nutzt schon denselben Integrationscode. Mit diesem ersten Release wechselt die Versionsanzeige nach der Installation zur Versionsnummer.
+
+### English
+
 - Recognize Fire TV devices on HDMI, including the truncated CEC label `Amazon Fire?T`. Use the bundled Fire TV logo for the player and cover image.
 - Refresh the image when switching directly between PlayStation and Fire TV inputs.
 

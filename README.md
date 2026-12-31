@@ -144,6 +144,12 @@ node --test tests/test_card.cjs
 
 The tests simulate the Home Assistant boundary and exercise the session parser, HDMI mapping, remote actions and artwork caches.
 
+### Publishing updates
+
+Update the stable `X.Y.Z` version in `custom_components/wohnzimmer_adb/manifest.json` and add a matching `## X.Y.Z` section at the top of `CHANGELOG.md` in the same change. Put the German notes first, followed by English. Run `python .github/release.py` to validate the entry locally.
+
+After HACS, Hassfest and the tests pass on main, GitHub Actions publishes the tested commit as a release with that version and just that section. Existing stable releases are left untouched. A manual run on main can retry publication. Installation is a separate step in Home Assistant.
+
 ## License
 
 [MIT](LICENSE). The public integration icon is [Television from Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji/tree/main/assets/Television), distributed under its [MIT license](THIRD_PARTY_NOTICES.md).
